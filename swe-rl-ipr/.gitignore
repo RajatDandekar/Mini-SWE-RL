@@ -1,0 +1,24 @@
+# virtualenvs
+.venv/
+venv/
+env/
+
+# caches
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# build artifacts
+build/
+dist/
+*.egg-info/
+*.egg
+
+# generated reports
+reports/
+
+# OS cruft
+.DS_Store

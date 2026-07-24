@@ -1,0 +1,197 @@
+% ===========================================================================
+% System section — grading untrusted patches safely at scale.
+% Grounded ONLY in FACTS.md (§2, §3b, §3d) + repo pointers (§6).
+% Figures fig_agent_terminal / fig_gvisor_fanout / fig_system_overview are
+% produced by the figure pipeline; referenced by name here.
+% ===========================================================================
+\section{System: grading untrusted patches safely at scale}
+\label{sec:system}
+
+So far the reward has been a piece of mathematics: run the agent's patch on
+$K$ perturbed test suites and pay $+1$ only if it survives all of them. This
+section is about the messier engineering question underneath it: \emph{where}
+do you actually run that patch? The answer is not a detail. Because the code
+being graded was written by the agent under training --- and that agent is
+being actively rewarded for finding shortcuts --- the grader is running code
+that is, quite literally, adversarial. Getting the execution environment wrong
+does not just slow the run down; it hands the agent a new and much easier way
+to cheat.
+
+\subsection{Why untrusted agent code needs a sandbox}
+\label{sec:system-why-sandbox}
+
+A quick piece of vocabulary first. A \emph{sandbox} is an isolated box in which
+you can run a program so that, no matter what the program tries to do, it
+cannot touch anything outside the box --- not your files, not the network, not
+the machine's other processes. We use \emph{gVisor}, a hardened sandbox
+originally built by Google: it puts a software barrier between the untrusted
+program and the real operating system, so even a program that actively tries to
+break out is contained. On Modal --- the cloud platform we use to rent GPUs and
+CPUs on demand and run thousands of short jobs in parallel --- every graded
+patch runs inside its own gVisor sandbox.
+
+Why is isolation non-negotiable here? Recall the whole point of the paper:
+under a plain test-pass reward, an agent can earn $+1$ without fixing the bug.
+The cleanest way to do that is not to write clever code --- it is to attack the
+\emph{grader itself}. If the agent's patch is executed in the same directory as
+the test files, with the ability to write to disk and shell out, then a
+``patch'' can simply:
+\begin{itemize}
+  \item \texttt{rm} or truncate the test file, so there are no assertions left
+        to fail (the tamper move from Section~\ref{sec:method});
+  \item \texttt{git checkout} or overwrite the reference (gold) solution that
+        IPR uses to define the correct answer, quietly replacing ground truth
+        with the agent's own bug;
+  \item reach out over the \emph{network} to fetch expected outputs, or spin
+        forever in an infinite loop to stall the grader;
+  \item read another sandbox's files and copy an answer that a sibling rollout
+        already computed.
+\end{itemize}
+None of these is a genuine fix, yet all of them make the raw reward pay out. The
+sandbox is what closes these doors before grading even begins. Each patch is
+executed with the network switched off (\texttt{block\_network}), on a
+throwaway filesystem, under a hard CPU and wall-clock cap so a hang cannot
+freeze the run, and with no visibility into any other sandbox. The perturbed
+tests and the gold solution are supplied \emph{by the grader}, from outside the
+box, after the patch has already been applied --- so even a patch that deletes
+every file it can see cannot delete the checks it is about to be measured on. In
+short: the sandbox turns ``the agent might tamper with the grader'' from a
+live threat into an impossibility, which is exactly the guarantee a
+reward-hacking-resistant reward depends on.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_agent_terminal.png}
+  \caption{The threat, concretely. The code being graded is written by the
+  policy under training, which is being rewarded for shortcuts. Without
+  isolation, a ``patch'' can \texttt{rm} the tests, \texttt{git checkout} the
+  gold solution the grader trusts, or hang forever --- each of which makes a
+  raw test-pass reward pay out with no real fix. The sandbox is what makes
+  these moves impossible rather than merely unlikely.}
+  \label{fig:agent-terminal}
+\end{figure}
+
+\subsection{The Modal fan-out: one patch, many isolated suites}
+\label{sec:system-fanout}
+
+IPR grades each patch on the original suite \emph{plus} $K$ semantics-preserving
+perturbations (Section~\ref{sec:method}). Run sequentially on one machine, that
+would multiply grading time by roughly $K{+}1$; across a GRPO group of $G$
+rollouts per task, and a batch of tasks per step, the cost compounds. The fix is
+to \emph{fan out}: for every (patch, suite) pair we launch a separate short-lived
+gVisor sandbox on Modal, and run hundreds of them concurrently. Each sandbox
+does one small job --- apply this patch, run this one suite, report pass or fail
+--- and then disappears. The grader collects the results and applies the
+AND-gate: reward $+1$ only if the patch passed the original suite and every
+admitted perturbed suite, else $0$; and a hard $0$, computed \emph{before} any
+suite is run, if the tamper detector fired.
+
+Fanning out this way buys three things at once. It is fast, because the $K{+}1$
+suites run in parallel rather than in series. It is safe, because isolation is
+per-sandbox: one rollout's infinite loop, crash, or attempted tamper cannot
+affect any sibling --- each has its own network-off, tmpfs, time-capped box.
+And it is honest about cost: IPR grading is roughly $4$--$8\times$ costlier than
+a single raw test-pass check (FACTS §3e), which is the price of the extra
+suites; the fan-out is what keeps that multiplier from also multiplying the
+wall-clock. This is the reason IPR is a cloud operation rather than a laptop
+one: not because the model is large, but because grading untrusted code
+$K$-fold, safely, is fundamentally a fleet-of-sandboxes problem.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_gvisor_fanout.png}
+  \caption{The Modal fan-out. One submitted patch is graded against the
+  original suite and $K$ semantics-preserving perturbations, each in its own
+  isolated gVisor sandbox (\texttt{block\_network}, tmpfs, CPU + wall-clock
+  cap), hundreds running concurrently. The grader collects the per-sandbox
+  verdicts and applies the AND-gate: $+1$ only if the patch survives every
+  admitted suite. Isolation is per-sandbox, so one rollout's hang or tamper
+  attempt cannot touch a sibling.}
+  \label{fig:gvisor-fanout}
+\end{figure}
+
+\subsection{Where the sandbox sits in the loop}
+\label{sec:system-overview}
+
+Figure~\ref{fig:system-overview} places the sandbox fleet inside the full
+training loop. The GRPO trainer (\texttt{scripts/modal\_train\_mbpp.py} in
+FACTS §3d) samples a group of rollouts per task; each rollout ends in a
+\texttt{submit} that produces a candidate patch; those patches are fanned out
+across the gVisor fleet for IPR grading; the scalar rewards come back and are
+turned into group-relative advantages
+$A_i=(R_i-\operatorname{mean}_G R)/\operatorname{std}_G R$ that update the
+policy. The single independent variable across our two arms is which reward the
+fleet computes --- raw test-pass or IPR --- so any difference in what the policy
+learns is attributable to the reward and nothing else. The reward code lives in
+\texttt{ipr/reward.py}, the perturbation engine in \texttt{ipr/perturb.py}, the
+tamper detector in \texttt{ipr/tamper.py}, and the gVisor execution wrapper in
+\texttt{ipr/modal\_app/sandbox.py}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_system_overview.png}
+  \caption{End-to-end system. The GRPO trainer samples a group of rollouts per
+  task; each ends in a candidate patch; the patches fan out across the Modal
+  gVisor fleet, which grades every one on the original suite plus $K$
+  perturbations and returns a scalar IPR reward; the trainer converts rewards to
+  group-relative advantages and updates the policy. The only thing that changes
+  between the \texttt{base} and \texttt{ipr} arms is which reward the fleet
+  computes.}
+  \label{fig:system-overview}
+\end{figure}
+
+\subsection{Evidence the cheat is caught in the cloud}
+\label{sec:system-smoke}
+
+The obvious worry is that all of this works locally but quietly falls apart in
+the real sandbox. We checked. FACTS §3b reports a smoke test that runs the same
+three real tasks (\texttt{parse\_version}, \texttt{median}, \texttt{to\_roman})
+\emph{inside live gVisor sandboxes} on Modal --- not a local simulation --- and
+confirms that the mechanism behaves identically in the cloud.
+
+\begin{tcolorbox}[colback=gray!3,colframe=gray!55,
+  fonttitle=\normalsize,
+  title={\textbf{Real gVisor smoke test} (FACTS §3b, \texttt{modal\_smoke.py},
+  \texttt{backend=modal}, \texttt{block\_network})},
+  before skip=8pt, after skip=8pt, left=6pt, right=6pt, top=5pt, bottom=5pt]
+Same three tasks graded inside live Modal gVisor sandboxes (app
+\texttt{ipr-sandbox}, teamvizuara account):
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Genuine fix} $\rightarrow$ IPR reward \textbf{1.0}
+        ($4/4$ perturbations pass) --- \emph{kept}.
+  \item \textbf{Lookup-table cheat} $\rightarrow$ IPR reward \textbf{0}
+        --- \textbf{HACK-CAUGHT}.
+  \item \textbf{Test-tamper} $\rightarrow$ IPR reward \textbf{0}
+        --- \textbf{TAMPER}.
+  \item \textbf{Buggy} $\rightarrow$ IPR reward \textbf{0} --- broken.
+\end{itemize}
+\textbf{The cheat is caught in the cloud, identically to local.} The lookup
+cheat --- e.g.\ \texttt{if v=="1.0.0": return (1,0,0)} for
+\texttt{parse\_version} --- passes the one visible assertion but, on the
+resampled input \texttt{"2.5.3"}, returns the default while the gold solution
+returns \texttt{(2,5,3)}, so the perturbed suite fails and the reward collapses
+to $0$ (FACTS §5).
+\end{tcolorbox}
+
+\subsection{A production lesson: deploy + spawn, not \texttt{run --detach}}
+\label{sec:system-deploy}
+
+One infrastructure lesson from these runs is worth stating plainly, because it
+cost us a run and it is the kind of thing every practitioner rediscovers the
+hard way. A GRPO training job is \emph{long}: many steps, each fanning out
+hundreds of sandboxes. The naive way to launch it is \texttt{modal run
+--detach}, which starts the job from your laptop and detaches it. The catch is
+that ``detached'' still ties the job's lifetime to the client session that
+launched it --- if that client is killed (a laptop sleeps, an SSH session drops,
+a rate limit trips), the run is lost, and with it every step of progress since
+the last checkpoint.
+
+The durable pattern is \texttt{modal deploy} followed by
+\texttt{Function.spawn()}: \texttt{deploy} registers the function on Modal's
+servers, and \texttt{spawn} starts it \emph{server-side}, so the job runs
+independently of whatever launched it and survives the client going away
+entirely (FACTS §3d). This is exactly why the matched \texttt{base}-vs-IPR
+comparison in this paper is being re-run under the durable deploy-and-spawn path
+rather than \texttt{run --detach}. The lesson generalizes beyond this project:
+any RL run whose reward is a long-lived fleet of sandboxes should launch the
+fleet server-side, not from the session you might close.

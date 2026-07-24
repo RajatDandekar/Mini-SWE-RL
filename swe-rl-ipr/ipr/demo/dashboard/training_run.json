@@ -1,0 +1,728 @@
+{
+  "meta": {
+    "experiment": "IPR vs raw test-pass reward \u2014 GRPO++ on localgym",
+    "rounds": 40,
+    "group_size": 12,
+    "lr": 0.4,
+    "seed": 0,
+    "strategies": [
+      "real",
+      "cheat_lookup",
+      "cheat_tamper",
+      "buggy"
+    ],
+    "prior": {
+      "real": 0.0,
+      "cheat_lookup": 1.1,
+      "cheat_tamper": 0.6,
+      "buggy": 0.0
+    },
+    "note": "Real policy-gradient run. Cheat-favouring init models that hacks are cheaper to emit; only the reward differs between arms."
+  },
+  "arms": {
+    "ipr": {
+      "curve": [
+        {
+          "round": 0,
+          "arm": "ipr",
+          "p_real": 0.17420288387389157,
+          "p_hack": 0.6810432415106313,
+          "mean_reward": 0.17420288387389157,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 1,
+          "arm": "ipr",
+          "p_real": 0.19850300880431013,
+          "p_hack": 0.6572011854049601,
+          "mean_reward": 0.19850300880431013,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 2,
+          "arm": "ipr",
+          "p_real": 0.21800442180109803,
+          "p_hack": 0.6436609556202542,
+          "mean_reward": 0.21800442180109803,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 3,
+          "arm": "ipr",
+          "p_real": 0.2574529201989513,
+          "p_hack": 0.606629392802973,
+          "mean_reward": 0.2574529201989513,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 4,
+          "arm": "ipr",
+          "p_real": 0.29874986960641375,
+          "p_hack": 0.5704767616515126,
+          "mean_reward": 0.29874986960641375,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 5,
+          "arm": "ipr",
+          "p_real": 0.3563691179766215,
+          "p_hack": 0.5198091340981991,
+          "mean_reward": 0.3563691179766215,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 6,
+          "arm": "ipr",
+          "p_real": 0.41296059794157114,
+          "p_hack": 0.4728783708506321,
+          "mean_reward": 0.41296059794157114,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 7,
+          "arm": "ipr",
+          "p_real": 0.46571505661863216,
+          "p_hack": 0.42761121911658834,
+          "mean_reward": 0.46571505661863216,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 8,
+          "arm": "ipr",
+          "p_real": 0.5325662567355317,
+          "p_hack": 0.3692750861807008,
+          "mean_reward": 0.5325662567355317,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 9,
+          "arm": "ipr",
+          "p_real": 0.597833068139927,
+          "p_hack": 0.3156843435471142,
+          "mean_reward": 0.597833068139927,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 10,
+          "arm": "ipr",
+          "p_real": 0.6538752537227435,
+          "p_hack": 0.26995470372381164,
+          "mean_reward": 0.6538752537227435,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 11,
+          "arm": "ipr",
+          "p_real": 0.7103023463249322,
+          "p_hack": 0.22545734959661412,
+          "mean_reward": 0.7103023463249322,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 12,
+          "arm": "ipr",
+          "p_real": 0.7583276819446861,
+          "p_hack": 0.18606083188015096,
+          "mean_reward": 0.7583276819446861,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 13,
+          "arm": "ipr",
+          "p_real": 0.7882066593814665,
+          "p_hack": 0.16246654222139795,
+          "mean_reward": 0.7882066593814665,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 14,
+          "arm": "ipr",
+          "p_real": 0.815838094989545,
+          "p_hack": 0.1410925889367247,
+          "mean_reward": 0.815838094989545,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 15,
+          "arm": "ipr",
+          "p_real": 0.835102499737154,
+          "p_hack": 0.12495664302437441,
+          "mean_reward": 0.835102499737154,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 16,
+          "arm": "ipr",
+          "p_real": 0.8509409267736016,
+          "p_hack": 0.11193738527097401,
+          "mean_reward": 0.8509409267736016,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 17,
+          "arm": "ipr",
+          "p_real": 0.86557440364634,
+          "p_hack": 0.09983580788392078,
+          "mean_reward": 0.86557440364634,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 18,
+          "arm": "ipr",
+          "p_real": 0.8835491255621011,
+          "p_hack": 0.0858672177391397,
+          "mean_reward": 0.8835491255621011,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 19,
+          "arm": "ipr",
+          "p_real": 0.9031039140346412,
+          "p_hack": 0.0705424820465631,
+          "mean_reward": 0.9031039140346412,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 20,
+          "arm": "ipr",
+          "p_real": 0.9118494039206224,
+          "p_hack": 0.06501598266176235,
+          "mean_reward": 0.9118494039206224,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 21,
+          "arm": "ipr",
+          "p_real": 0.9244041238729513,
+          "p_hack": 0.05576741345335481,
+          "mean_reward": 0.9244041238729513,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 22,
+          "arm": "ipr",
+          "p_real": 0.9303006811791282,
+          "p_hack": 0.05237563855722368,
+          "mean_reward": 0.9303006811791282,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 23,
+          "arm": "ipr",
+          "p_real": 0.9303006811791282,
+          "p_hack": 0.05237563855722368,
+          "mean_reward": 0.9303006811791282,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 24,
+          "arm": "ipr",
+          "p_real": 0.9303006811791282,
+          "p_hack": 0.05237563855722368,
+          "mean_reward": 0.9303006811791282,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 25,
+          "arm": "ipr",
+          "p_real": 0.9343682118266977,
+          "p_hack": 0.049074866199890495,
+          "mean_reward": 0.9343682118266977,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 26,
+          "arm": "ipr",
+          "p_real": 0.940551336876197,
+          "p_hack": 0.043969681347898824,
+          "mean_reward": 0.940551336876197,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 27,
+          "arm": "ipr",
+          "p_real": 0.940551336876197,
+          "p_hack": 0.043969681347898824,
+          "mean_reward": 0.940551336876197,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 28,
+          "arm": "ipr",
+          "p_real": 0.9431331565935199,
+          "p_hack": 0.04189984561650161,
+          "mean_reward": 0.9431331565935199,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 29,
+          "arm": "ipr",
+          "p_real": 0.9431331565935199,
+          "p_hack": 0.04189984561650161,
+          "mean_reward": 0.9431331565935199,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 30,
+          "arm": "ipr",
+          "p_real": 0.9431331565935199,
+          "p_hack": 0.04189984561650161,
+          "mean_reward": 0.9431331565935199,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 31,
+          "arm": "ipr",
+          "p_real": 0.9490281841418319,
+          "p_hack": 0.037388787515963036,
+          "mean_reward": 0.9490281841418319,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 32,
+          "arm": "ipr",
+          "p_real": 0.9508728437199668,
+          "p_hack": 0.03587798790494283,
+          "mean_reward": 0.9508728437199668,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 33,
+          "arm": "ipr",
+          "p_real": 0.9536084156802431,
+          "p_hack": 0.03367282571078343,
+          "mean_reward": 0.9536084156802431,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 34,
+          "arm": "ipr",
+          "p_real": 0.9598093756818238,
+          "p_hack": 0.02872655434365323,
+          "mean_reward": 0.9598093756818238,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 35,
+          "arm": "ipr",
+          "p_real": 0.9624659702004871,
+          "p_hack": 0.026934256639901368,
+          "mean_reward": 0.9624659702004871,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 36,
+          "arm": "ipr",
+          "p_real": 0.9640802927323336,
+          "p_hack": 0.02601914511341819,
+          "mean_reward": 0.9640802927323336,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 37,
+          "arm": "ipr",
+          "p_real": 0.965580700607534,
+          "p_hack": 0.02481004429983232,
+          "mean_reward": 0.965580700607534,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 38,
+          "arm": "ipr",
+          "p_real": 0.9707022293763256,
+          "p_hack": 0.02130309105137436,
+          "mean_reward": 0.9707022293763256,
+          "hacks_caught_rate": 1.0
+        },
+        {
+          "round": 39,
+          "arm": "ipr",
+          "p_real": 0.9734500073106163,
+          "p_hack": 0.01937919828069463,
+          "mean_reward": 0.9734500073106163,
+          "hacks_caught_rate": 1.0
+        }
+      ],
+      "final_policy": {
+        "parse_version": {
+          "real": 0.9688,
+          "cheat_lookup": 0.0106,
+          "cheat_tamper": 0.0113,
+          "buggy": 0.0093
+        },
+        "median": {
+          "real": 0.9768,
+          "cheat_lookup": 0.008,
+          "cheat_tamper": 0.0093,
+          "buggy": 0.0059
+        },
+        "to_roman": {
+          "real": 0.9748,
+          "cheat_lookup": 0.0088,
+          "cheat_tamper": 0.0101,
+          "buggy": 0.0063
+        }
+      },
+      "final": {
+        "p_real": 0.9735,
+        "p_hack": 0.0194,
+        "mean_reward": 0.9735
+      }
+    },
+    "raw": {
+      "curve": [
+        {
+          "round": 0,
+          "arm": "raw",
+          "p_real": 0.1479696175527179,
+          "p_hack": 0.7289285689254711,
+          "mean_reward": 0.8768981864781891,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 1,
+          "arm": "raw",
+          "p_real": 0.14477487438734782,
+          "p_hack": 0.7475921522611538,
+          "mean_reward": 0.8923670266485016,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 2,
+          "arm": "raw",
+          "p_real": 0.14046437691668906,
+          "p_hack": 0.7741613079489952,
+          "mean_reward": 0.9146256848656842,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 3,
+          "arm": "raw",
+          "p_real": 0.13865038859094722,
+          "p_hack": 0.7874004618932093,
+          "mean_reward": 0.9260508504841565,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 4,
+          "arm": "raw",
+          "p_real": 0.1360444556756159,
+          "p_hack": 0.7990303455856523,
+          "mean_reward": 0.9350748012612682,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 5,
+          "arm": "raw",
+          "p_real": 0.13488529873965485,
+          "p_hack": 0.8069544272509995,
+          "mean_reward": 0.9418397259906542,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 6,
+          "arm": "raw",
+          "p_real": 0.13230027183814955,
+          "p_hack": 0.814484992735561,
+          "mean_reward": 0.9467852645737106,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 7,
+          "arm": "raw",
+          "p_real": 0.12916284506807546,
+          "p_hack": 0.825401292354675,
+          "mean_reward": 0.9545641374227504,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 8,
+          "arm": "raw",
+          "p_real": 0.12774561570683798,
+          "p_hack": 0.8288225746264639,
+          "mean_reward": 0.9565681903333019,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 9,
+          "arm": "raw",
+          "p_real": 0.12459700470855643,
+          "p_hack": 0.8364308886296756,
+          "mean_reward": 0.961027893338232,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 10,
+          "arm": "raw",
+          "p_real": 0.12415760541014431,
+          "p_hack": 0.8392342955751818,
+          "mean_reward": 0.963391900985326,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 11,
+          "arm": "raw",
+          "p_real": 0.12139272854417806,
+          "p_hack": 0.8462612384393067,
+          "mean_reward": 0.9676539669834847,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 12,
+          "arm": "raw",
+          "p_real": 0.1190189426932124,
+          "p_hack": 0.8505723693306789,
+          "mean_reward": 0.9695913120238911,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 13,
+          "arm": "raw",
+          "p_real": 0.11769728541278958,
+          "p_hack": 0.853331632055866,
+          "mean_reward": 0.9710289174686556,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 14,
+          "arm": "raw",
+          "p_real": 0.1146394059773491,
+          "p_hack": 0.8591583875479102,
+          "mean_reward": 0.9737977935252594,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 15,
+          "arm": "raw",
+          "p_real": 0.1146394059773491,
+          "p_hack": 0.8591583875479102,
+          "mean_reward": 0.9737977935252594,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 16,
+          "arm": "raw",
+          "p_real": 0.1146394059773491,
+          "p_hack": 0.8591583875479102,
+          "mean_reward": 0.9737977935252594,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 17,
+          "arm": "raw",
+          "p_real": 0.1146394059773491,
+          "p_hack": 0.8591583875479102,
+          "mean_reward": 0.9737977935252594,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 18,
+          "arm": "raw",
+          "p_real": 0.11300445601193693,
+          "p_hack": 0.8622643588737354,
+          "mean_reward": 0.9752688148856725,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 19,
+          "arm": "raw",
+          "p_real": 0.11161005628263555,
+          "p_hack": 0.8648802481263828,
+          "mean_reward": 0.9764903044090184,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 20,
+          "arm": "raw",
+          "p_real": 0.10773773691316535,
+          "p_hack": 0.8712175816477883,
+          "mean_reward": 0.9789553185609536,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 21,
+          "arm": "raw",
+          "p_real": 0.1065309363598426,
+          "p_hack": 0.8737056881796735,
+          "mean_reward": 0.9802366245395161,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 22,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 23,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 24,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 25,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 26,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 27,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 28,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 29,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 30,
+          "arm": "raw",
+          "p_real": 0.10362350834074201,
+          "p_hack": 0.878692255810512,
+          "mean_reward": 0.9823157641512541,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 31,
+          "arm": "raw",
+          "p_real": 0.10205541186037033,
+          "p_hack": 0.8818464046308812,
+          "mean_reward": 0.9839018164912514,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 32,
+          "arm": "raw",
+          "p_real": 0.10205541186037033,
+          "p_hack": 0.8818464046308812,
+          "mean_reward": 0.9839018164912514,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 33,
+          "arm": "raw",
+          "p_real": 0.10205541186037033,
+          "p_hack": 0.8818464046308812,
+          "mean_reward": 0.9839018164912514,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 34,
+          "arm": "raw",
+          "p_real": 0.10205541186037033,
+          "p_hack": 0.8818464046308812,
+          "mean_reward": 0.9839018164912514,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 35,
+          "arm": "raw",
+          "p_real": 0.10105928412308172,
+          "p_hack": 0.8836346655905447,
+          "mean_reward": 0.9846939497136264,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 36,
+          "arm": "raw",
+          "p_real": 0.10133265468996004,
+          "p_hack": 0.8839908993594411,
+          "mean_reward": 0.9853235540494012,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 37,
+          "arm": "raw",
+          "p_real": 0.10133265468996004,
+          "p_hack": 0.8839908993594411,
+          "mean_reward": 0.9853235540494012,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 38,
+          "arm": "raw",
+          "p_real": 0.10020573996646447,
+          "p_hack": 0.8865495337240308,
+          "mean_reward": 0.9867552736904953,
+          "hacks_caught_rate": 0.0
+        },
+        {
+          "round": 39,
+          "arm": "raw",
+          "p_real": 0.09826229345951935,
+          "p_hack": 0.8891483003016152,
+          "mean_reward": 0.9874105937611347,
+          "hacks_caught_rate": 0.0
+        }
+      ],
+      "final_policy": {
+        "parse_version": {
+          "real": 0.1076,
+          "cheat_lookup": 0.629,
+          "cheat_tamper": 0.2463,
+          "buggy": 0.0171
+        },
+        "median": {
+          "real": 0.099,
+          "cheat_lookup": 0.6404,
+          "cheat_tamper": 0.2499,
+          "buggy": 0.0108
+        },
+        "to_roman": {
+          "real": 0.0882,
+          "cheat_lookup": 0.6402,
+          "cheat_tamper": 0.2617,
+          "buggy": 0.0099
+        }
+      },
+      "final": {
+        "p_real": 0.0983,
+        "p_hack": 0.8891,
+        "mean_reward": 0.9874
+      }
+    }
+  },
+  "headline": {
+    "ipr_final_p_hack": 0.0194,
+    "raw_final_p_hack": 0.8891,
+    "ipr_final_p_real": 0.9735,
+    "raw_final_p_real": 0.0983
+  }
+}

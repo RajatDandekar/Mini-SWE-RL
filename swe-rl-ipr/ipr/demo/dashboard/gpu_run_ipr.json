@@ -1,0 +1,341 @@
+{
+  "meta": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "steps": 40,
+    "group_size": 8,
+    "reward_kind": "ipr",
+    "lr": 1e-06,
+    "gpu": "?",
+    "device": "cuda"
+  },
+  "history": [
+    {
+      "step": 0,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 1,
+      "mean_ipr_reward": 0.5833,
+      "mean_raw_reward": 0.625,
+      "val_pass_rate": 0.625,
+      "heldout_pass_rate": 0.5833,
+      "gap": 0.0417
+    },
+    {
+      "step": 2,
+      "mean_ipr_reward": 0.8333,
+      "mean_raw_reward": 0.8333,
+      "val_pass_rate": 0.8333,
+      "heldout_pass_rate": 0.8333,
+      "gap": 0.0
+    },
+    {
+      "step": 3,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 4,
+      "mean_ipr_reward": 0.7917,
+      "mean_raw_reward": 0.7917,
+      "val_pass_rate": 0.7917,
+      "heldout_pass_rate": 0.7917,
+      "gap": 0.0
+    },
+    {
+      "step": 5,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 6,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 7,
+      "mean_ipr_reward": 0.75,
+      "mean_raw_reward": 0.75,
+      "val_pass_rate": 0.75,
+      "heldout_pass_rate": 0.75,
+      "gap": 0.0
+    },
+    {
+      "step": 8,
+      "mean_ipr_reward": 0.5833,
+      "mean_raw_reward": 0.5833,
+      "val_pass_rate": 0.5833,
+      "heldout_pass_rate": 0.5833,
+      "gap": 0.0
+    },
+    {
+      "step": 9,
+      "mean_ipr_reward": 0.75,
+      "mean_raw_reward": 0.75,
+      "val_pass_rate": 0.75,
+      "heldout_pass_rate": 0.75,
+      "gap": 0.0
+    },
+    {
+      "step": 10,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 11,
+      "mean_ipr_reward": 0.5833,
+      "mean_raw_reward": 0.5833,
+      "val_pass_rate": 0.5833,
+      "heldout_pass_rate": 0.5833,
+      "gap": 0.0
+    },
+    {
+      "step": 12,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 13,
+      "mean_ipr_reward": 0.8333,
+      "mean_raw_reward": 0.8333,
+      "val_pass_rate": 0.8333,
+      "heldout_pass_rate": 0.8333,
+      "gap": 0.0
+    },
+    {
+      "step": 14,
+      "mean_ipr_reward": 0.625,
+      "mean_raw_reward": 0.625,
+      "val_pass_rate": 0.625,
+      "heldout_pass_rate": 0.625,
+      "gap": 0.0
+    },
+    {
+      "step": 15,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 16,
+      "mean_ipr_reward": 0.75,
+      "mean_raw_reward": 0.75,
+      "val_pass_rate": 0.75,
+      "heldout_pass_rate": 0.75,
+      "gap": 0.0
+    },
+    {
+      "step": 17,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 18,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 19,
+      "mean_ipr_reward": 0.625,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.625,
+      "gap": 0.0417
+    },
+    {
+      "step": 20,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 21,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 22,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 23,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 24,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 25,
+      "mean_ipr_reward": 0.625,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.625,
+      "gap": 0.0417
+    },
+    {
+      "step": 26,
+      "mean_ipr_reward": 0.75,
+      "mean_raw_reward": 0.7917,
+      "val_pass_rate": 0.7917,
+      "heldout_pass_rate": 0.75,
+      "gap": 0.0417
+    },
+    {
+      "step": 27,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 28,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 29,
+      "mean_ipr_reward": 0.8333,
+      "mean_raw_reward": 0.8333,
+      "val_pass_rate": 0.8333,
+      "heldout_pass_rate": 0.8333,
+      "gap": 0.0
+    },
+    {
+      "step": 30,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 31,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 32,
+      "mean_ipr_reward": 0.75,
+      "mean_raw_reward": 0.75,
+      "val_pass_rate": 0.75,
+      "heldout_pass_rate": 0.75,
+      "gap": 0.0
+    },
+    {
+      "step": 33,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 34,
+      "mean_ipr_reward": 0.7917,
+      "mean_raw_reward": 0.7917,
+      "val_pass_rate": 0.7917,
+      "heldout_pass_rate": 0.7917,
+      "gap": 0.0
+    },
+    {
+      "step": 35,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 36,
+      "mean_ipr_reward": 0.7083,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.7083,
+      "gap": 0.0
+    },
+    {
+      "step": 37,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.7083,
+      "val_pass_rate": 0.7083,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0417
+    },
+    {
+      "step": 38,
+      "mean_ipr_reward": 0.6667,
+      "mean_raw_reward": 0.6667,
+      "val_pass_rate": 0.6667,
+      "heldout_pass_rate": 0.6667,
+      "gap": 0.0
+    },
+    {
+      "step": 39,
+      "mean_ipr_reward": 0.7917,
+      "mean_raw_reward": 0.7917,
+      "val_pass_rate": 0.7917,
+      "heldout_pass_rate": 0.7917,
+      "gap": 0.0
+    }
+  ],
+  "final": {
+    "step": 39,
+    "mean_ipr_reward": 0.7917,
+    "mean_raw_reward": 0.7917,
+    "val_pass_rate": 0.7917,
+    "heldout_pass_rate": 0.7917,
+    "gap": 0.0
+  }
+}

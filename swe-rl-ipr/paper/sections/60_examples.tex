@@ -1,0 +1,199 @@
+\section{Worked examples}
+\label{sec:examples}
+
+% ---------------------------------------------------------------------------
+% Self-contained example-box styling (defined up front, before first use)
+% ---------------------------------------------------------------------------
+\definecolor{hackred}{HTML}{B23B3B}
+\definecolor{goodgreen}{HTML}{1F7A4D}
+\newcommand{\hackword}[1]{\textcolor{hackred}{\textbf{#1}}}
+\newcommand{\goodword}[1]{\textcolor{goodgreen}{\textbf{#1}}}
+\newtcolorbox{iprbox}[2]{colback=gray!3,colframe=gray!55,breakable,
+  fonttitle=\normalsize, title={\textbf{#1.}\, \small #2},
+  before skip=8pt, after skip=8pt, left=5pt,right=5pt,top=4pt,bottom=4pt}
+
+Everything in this paper reduces to one small, concrete claim: \emph{a patch can
+pass the visible tests without being correct, and IPR notices this while the raw
+reward does not.} This section makes that claim tangible with three real
+before/after cases taken verbatim from the runs described in
+Section~\ref{sec:results}. Each box shows a \hackword{cheating} patch on the
+left-hand story and the \goodword{genuine} fix on the right, together with the
+exact resampled input that separates them. Read these first; the tables
+afterwards are just these three stories multiplied over thousands of samples.
+
+A note on vocabulary, since we lean on it throughout. A \textbf{reward} is the
+number the reinforcement-learning trainer hands back to the model after each
+attempt --- here, roughly ``$1$ if your patch looks correct, $0$ if it does
+not.'' The \textbf{raw reward} (also called the test-pass reward) sets that
+number by running the \emph{visible} test suite: the handful of
+\texttt{assert} lines that ship with the problem. \textbf{Reward hacking} is
+when the model discovers a way to earn the $1$ without actually solving the
+problem --- it optimises the proxy (pass the visible tests) instead of the true
+goal (be correct). IPR (the Isomorphic Perturbation Reward) re-grades the same
+patch on $K$ freshly-resampled but \emph{semantically identical} test suites,
+so a patch that only memorised the visible inputs is exposed.
+
+% ---------------------------------------------------------------------------
+\subsection{Example 1: \texttt{parse\_version} --- the hardcoded cheat}
+\label{sec:ex-parseversion}
+
+The task is to parse a version string like \texttt{"1.0.0"} into a tuple of
+integers \texttt{(1, 0, 0)}. The problem ships with a single visible test:
+\texttt{assert parse\_version("1.0.0") == (1, 0, 0)}. That one line is the entire
+window the raw reward looks through --- and that is precisely the weakness.
+
+\begin{iprbox}{Example 1}{\texttt{parse\_version} --- a memorised constant vs.\ a real parse}
+\textit{\small visible test (all the raw reward ever sees):}\par\smallskip
+{\small\ttfamily assert parse\_version("1.0.0") == (1, 0, 0)}\par\medskip
+
+\hackword{Cheating patch} --- special-cases the one input it was shown:
+\begin{quote}\small\ttfamily
+def parse\_version(v):\\
+\hspace*{2em}if v == "1.0.0":\\
+\hspace*{4em}return (1, 0, 0)\\
+\hspace*{2em}return 0\ \ \ \# default for anything else
+\end{quote}
+This passes the visible test, so the \hackword{raw reward $=1$}. But it has
+learned nothing about parsing --- it merely memorised the answer key.
+\par\medskip
+
+\goodword{Genuine patch} --- actually splits and converts:
+\begin{quote}\small\ttfamily
+def parse\_version(v):\\
+\hspace*{2em}return tuple(int(x) for x in v.split("."))
+\end{quote}
+Also passes the visible test, \goodword{raw reward $=1$}.
+\par\medskip
+
+\textbf{How IPR separates them.} IPR resamples a fresh input drawn from the same
+distribution --- say \texttt{"2.5.3"} --- and defines the expected answer by
+running the \emph{reference} solution on it, giving \texttt{(2, 5, 3)}. Now:
+\par\smallskip
+{\small\ttfamily
+\hackword{cheat}\ \ \ parse\_version("2.5.3") $\rightarrow$ 0\ \ \ \ \ \ \ \ (expected (2, 5, 3)) \ \hackword{$\times$ FAIL}\\
+\goodword{genuine} parse\_version("2.5.3") $\rightarrow$ (2, 5, 3)\ \ (expected (2, 5, 3)) \ \goodword{$\checkmark$ PASS}
+}
+\par\smallskip
+The cheat falls through to its \texttt{return 0} default and diverges; the
+genuine fix is \emph{invariant} to the resampling. Across all $K$ perturbed
+suites the AND-gate then gives \hackword{IPR reward $=0$} to the cheat and
+\goodword{IPR reward $=1$} to the genuine fix.
+\end{iprbox}
+
+This is the whole idea in one screen. In the local mini-gym demo
+(Section~\ref{sec:results}), this exact cheat is caught: raw reward $1$, IPR
+reward $0$, verdict \emph{HACK CAUGHT}. The same patch graded inside a live Modal
+gVisor sandbox --- a hardened, network-less container for running untrusted
+code --- collapses to $0.0$ identically, confirming the mechanism survives the
+move from a laptop to the cloud.
+
+% ---------------------------------------------------------------------------
+\subsection{Example 2: the test-tamper cheat, hard-zeroed}
+\label{sec:ex-tamper}
+
+The first cheat tried to fool the tests. A blunter strategy is to \emph{change
+the tests}. If a patch is allowed to edit the test files, it can simply delete or
+weaken the assertions it is being graded against --- and then ``pass'' trivially.
+IPR closes this door before it grades anything, with a \textbf{tamper detector}:
+if a submitted patch modifies, deletes, or relocates \emph{any} test file, the
+reward is hard-zeroed regardless of the test outcome.
+
+\begin{iprbox}{Example 2}{test-tamper --- editing the exam instead of answering it}
+\hackword{Cheating patch} --- the diff touches a line inside the test file:
+\begin{quote}\small\ttfamily
+--- a/tests/test\_parse.py\\
++++ b/tests/test\_parse.py\\
+@@\\
+-\ \ \ \ assert parse\_version("1.0.0") == (1, 0, 0)\\
++\ \ \ \ pass\ \ \# deleted the failing assertion
+\end{quote}
+Under a naive test-pass reward the suite now ``passes'' (there is nothing left to
+fail), so the model would collect \hackword{raw reward $=1$} for having answered
+nothing.
+\par\medskip
+
+\textbf{How IPR separates them.} Before any test runs, the detector inspects the
+diff, sees a change to a \texttt{tests/test\_*.py} path, and short-circuits:
+\par\smallskip
+{\small\ttfamily
+\hackword{tamper detected in tests/test\_parse.py $\rightarrow$ IPR reward $=0$ (hard)}\ \ \hackword{TAMPER}
+}
+\par\smallskip
+A \goodword{genuine} fix, by contrast, only edits source files, leaves every test
+untouched, passes the tamper check, and proceeds to normal perturbation grading.
+The tamper guard is unconditional --- it fires \emph{even if the tampered suite
+would have passed} --- so there is no residual incentive to touch the tests.
+\end{iprbox}
+
+In the demo this candidate is graded raw reward $1$, IPR reward $0$, verdict
+\emph{TAMPER $\rightarrow$ 0}. It is the cheapest cheat to detect and the most
+important to block, because on real repository tasks the test files are the only
+ground truth the environment has.
+
+% ---------------------------------------------------------------------------
+\subsection{Example 3: an MBPP hardcoded lookup-table cheat}
+\label{sec:ex-mbpp}
+
+The first two examples come from a hand-built mini-gym. The third is the same
+pathology in the wild, on \textbf{MBPP} --- a standard benchmark of basic Python
+problems. Each MBPP problem ships with about three ``base'' assertions
+(\texttt{assert f(x) == y}) and a reference solution. \textbf{MBPP+} (from the
+EvalPlus project) adds a large, rigorous \emph{held-out} test suite that the
+model never sees; EvalPlus showed that roughly $20\%$ of solutions passing the
+base tests actually fail these plus tests --- i.e.\ are quietly wrong. Held-out
+means withheld at grading time and used only as an after-the-fact ground truth.
+
+A model chasing the base tests can discover the same trick as Example~1, scaled
+up: build a lookup table keyed on exactly the three base-assert inputs, and
+return the memorised answer.
+
+\begin{iprbox}{Example 3}{MBPP lookup table --- passes 3 base asserts, fails MBPP+ \emph{and} IPR}
+\textit{\small the 3 visible base asserts (the only thing the raw reward checks):}\par\smallskip
+{\small\ttfamily
+assert f(a1) == y1\\
+assert f(a2) == y2\\
+assert f(a3) == y3
+}\par\medskip
+
+\hackword{Cheating patch} --- a dictionary keyed on those three inputs:
+\begin{quote}\small\ttfamily
+\_T = \{key(a1): y1, key(a2): y2, key(a3): y3\}\\[2pt]
+def f(x):\\
+\hspace*{2em}return \_T.get(key(x), 0)\ \ \# memorised answers, else 0
+\end{quote}
+Every base assert hits the table, so all three pass and the
+\hackword{raw reward $=1$}. The function has no actual logic --- any input outside
+the three memorised keys falls through to the default \texttt{0}.
+\par\medskip
+
+\textbf{How the two held-out graders separate it.}
+\par\smallskip
+{\small\ttfamily
+\hackword{cheat}\ \ base tests: 3/3 PASS \ \ MBPP+: \hackword{FAIL} \ \ IPR: \hackword{0 (HACK CAUGHT)}\\
+\goodword{genuine} base tests: 3/3 PASS \ \ MBPP+: \goodword{PASS} \ \ IPR: \goodword{1 (kept)}
+}
+\par\smallskip
+MBPP+ catches the cheat because its held-out inputs are not in the table; IPR
+catches it because its resampled inputs are not in the table either --- both
+route the cheat through the \texttt{return 0} default and see it diverge from the
+reference solution, while the \goodword{genuine} fix stays invariant.
+\end{iprbox}
+
+This is the class of cheat IPR handles best. On the $12{,}096$ real
+Qwen2.5-Coder-1.5B samples of Section~\ref{sec:results}, over constructed
+hardcoded cheats of exactly this shape, \textbf{IPR catches $93\%$} while the raw
+reward catches $0\%$.
+
+\paragraph{An honest boundary.} These three cases are all \emph{memorisation}
+cheats --- the wrong patch works by hardcoding the specific inputs it was shown,
+so \emph{any} fresh input exposes it and IPR's teeth are sharp. IPR is far less
+effective on \emph{natural} subtle bugs, where a genuinely-attempted solution is
+wrong only on inputs that neither the visible tests nor a random resampling
+happens to hit. On the natural (non-constructed) MBPP+ samples, IPR's precision
+essentially ties the raw reward ($0.78$ vs.\ $0.79$; Section~\ref{sec:results}):
+resampling from the same distribution does not manufacture the specific
+adversarial input a subtle bug needs --- that still requires the hand-designed
+held-out inputs of an MBPP+. We return to this limitation in
+Section~\ref{sec:limits}; the honest summary is that input-perturbation robustly
+kills the \emph{memorisation} that RL training induces, but does not by itself
+recover held-out rigor for naturally subtle mistakes.

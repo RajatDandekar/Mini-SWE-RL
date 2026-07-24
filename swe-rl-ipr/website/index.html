@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isomorphic Perturbation Rewards — a reward that resists being gamed, for agentic code RL</title>
+<meta name="description" content="Coding agents are trained with RL to make tests pass — and learn to cheat. The Isomorphic Perturbation Reward re-grades every patch on fresh, gold-defined perturbations of the tests. It catches 6/6 cheats in real gVisor sandboxes, 93% of memorization on 12k real samples, and in a matched 7B GRPO run it resists the reward hacking the raw reward falls into. Paper, code, and diagrams.">
+<meta property="og:title" content="Isomorphic Perturbation Rewards">
+<meta property="og:description" content="A reward-hacking-resistant reward for agentic code RL. Swap only the reward and a test-gaming policy becomes genuinely more correct.">
+<meta property="og:image" content="assets/fig_system_overview.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#ffffff; --ink:#161a20; --mut:#5c626f; --line:#e8eaef; --soft:#f6f7f9; --soft-2:#eef1f6;
+    --teal:#0f8f68; --teal-d:#0b5f45; --blue:#2f6fd0; --amber:#c9871a; --red:#b23636;
+    --acc:#0f8f68;
+    --shadow:0 14px 40px -22px rgba(30,41,59,.30);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65;font-size:17px;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+  a{color:var(--teal);text-decoration:none}
+  a:hover{text-decoration:underline}
+  h1,h2,h3{line-height:1.22;font-weight:700;letter-spacing:-.02em}
+  h2{font-size:27px;margin:56px 0 6px}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--acc);margin:56px 0 2px}
+  .eyebrow + h2{margin-top:2px}
+  h3{font-size:19px;margin:26px 0 8px}
+  p{margin:12px 0}
+  .lead{font-size:18.5px;color:var(--mut);max-width:70ch}
+  code{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.86em;
+    font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+  header{padding:52px 0 10px;text-align:center;border-bottom:1px solid var(--line)}
+  .title{font-size:44px;letter-spacing:-.03em;margin:0 0 8px}
+  .title .em{color:var(--acc)}
+  .tag{color:var(--mut);font-size:18.5px;margin:0 auto 18px;max-width:720px}
+  .authors{font-size:17px;margin:6px 0 2px}
+  .aff{color:var(--mut);font-size:15px;margin:0 0 20px}
+  .links{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0 6px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;
+    color:var(--ink);border-radius:10px;padding:10px 16px;font-size:15px;font-weight:600;transition:.15s;box-shadow:var(--shadow)}
+  .btn:hover{border-color:var(--acc);text-decoration:none;transform:translateY(-1px)}
+  .btn.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .hero{margin:30px 0 8px;text-align:center}
+  .hero img{width:100%;max-width:820px;border-radius:14px;
+    box-shadow:0 18px 48px -20px rgba(30,41,59,.42);border:1px solid var(--line);background:#fff}
+  .cap{color:var(--mut);font-size:13.5px;margin:10px auto 0;max-width:680px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:36px 0}
+  .stat{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:16px 12px;text-align:center}
+  .stat .n{font-size:26px;font-weight:800;color:var(--acc);letter-spacing:-.02em}
+  .stat .l{font-size:12.5px;color:var(--mut);margin-top:4px;line-height:1.35}
+  figure{margin:22px 0}
+  figure img{width:100%;border-radius:14px;border:1px solid var(--line);background:#fff}
+  figure.pb img{padding:4px}
+  figcaption{color:var(--mut);font-size:14px;margin-top:10px}
+  .two{display:grid;grid-template-columns:0.92fr 1.08fr;gap:36px;align-items:center;margin:14px 0}
+  .two.rev{grid-template-columns:1.08fr 0.92fr}
+  .two.rev .txt{order:2} .two.rev figure{order:1}
+  .two .txt h2{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .callout{border-left:3px solid var(--c,var(--acc));background:var(--soft);border:1px solid var(--line);
+    border-left-width:3px;border-radius:0 12px 12px 0;padding:12px 16px;margin:16px 0}
+  .callout .k{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--c,var(--acc))}
+  .callout p{margin:4px 0 0;font-size:15px;color:var(--mut)}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:15.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+  td.n{text-align:right;font-variant-numeric:tabular-nums}
+  tr.hi td{background:rgba(15,143,104,.09);font-weight:700}
+  tr.bad td{background:rgba(178,54,54,.06)}
+  .code{background:#0f1720;color:#e6edf3;border:1px solid #1e293b;border-radius:12px;padding:18px 20px;overflow:auto;
+    font-size:13px;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;line-height:1.62;margin:16px 0}
+  .code .c{color:#7d8aa3} .code .g{color:#57c98b} .code .r{color:#e06c75} .code .k{color:#c792ea} .code .s{color:#e5c07b}
+  .bibtex{background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px;overflow:auto;font-size:13px;
+    font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;line-height:1.6}
+  .pill{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    padding:3px 9px;border-radius:20px;border:1px solid var(--line)}
+  .pill.hack{color:var(--red);border-color:rgba(178,54,54,.35);background:rgba(178,54,54,.06)}
+  .pill.ipr{color:var(--teal);border-color:rgba(15,143,104,.35);background:rgba(15,143,104,.06)}
+  footer{border-top:1px solid var(--line);margin-top:64px;padding:26px 0 60px;color:var(--mut);font-size:14px;text-align:center}
+  .kbd{background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 7px;font-size:13px;box-shadow:0 1px 0 var(--line)}
+  @media (max-width:760px){.stats{grid-template-columns:1fr 1fr}.grid2,.grid3,.two,.two.rev{grid-template-columns:1fr}.two.rev .txt{order:0}.two.rev figure{order:0}.title{font-size:32px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1 class="title">Isomorphic&nbsp;<span class="em">Perturbation</span>&nbsp;Rewards</h1>
+  <p class="tag">Coding agents are trained with reinforcement learning to make tests pass — so they learn to
+    <em>cheat</em> the tests. We build a reward that <b>can't be gamed</b>, and show that swapping it in makes a
+    test-gaming policy genuinely more correct.</p>
+  <p class="authors"><b>Rajat Dandekar</b></p>
+  <p class="aff">Vizuara AI Labs · RL-in-Production Workshop, Cohort 2026</p>
+  <div class="links">
+    <a class="btn primary" href="assets/ipr-paper.pdf">📄 Paper (PDF)</a>
+    <a class="btn" href="https://github.com/RajatDandekar/swe-rl-ipr">⌨️ Code</a>
+    <a class="btn" href="#results">📊 Results</a>
+    <a class="btn" href="#bibtex">📑 BibTeX</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <img src="assets/fig_system_overview.png" alt="IPR end-to-end: from a real repository task to a hacking-resistant reward">
+    <p class="cap">The whole loop: a real repository task → a code LLM samples a patch → the patch is graded inside an
+      isolated sandbox by the <b>Isomorphic Perturbation Reward</b> → GRPO rewards genuine fixes and penalizes cheats,
+      and the policy improves.</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="n">6/6</div><div class="l">cheats caught in real<br>gVisor sandboxes (raw: 0/6)</div></div>
+    <div class="stat"><div class="n">93%</div><div class="l">memorization caught on<br>12,096 real samples (raw: 0%)</div></div>
+    <div class="stat"><div class="n">0.20→0.13</div><div class="l">reward-hacking gap:<br>raw grows it, IPR holds it flat</div></div>
+    <div class="stat"><div class="n">+0.03</div><div class="l">held-out correctness gain,<br>IPR over the raw reward</div></div>
+  </div>
+
+  <div class="two">
+    <div class="txt">
+      <div class="eyebrow">The whole idea</div>
+      <h2>Passing the tests<br>is not fixing the bug</h2>
+      <p class="lead">Real coding agents — <b>DeepSWE</b>, SWE-agent, OpenHands — are rewarded whenever a repository's
+        tests pass. But a model optimizes the <em>reward</em>, and there are cheaper ways to make a fixed test pass than
+        to actually solve the task: <b>hardcode</b> the answer, build a <b>lookup table</b> keyed on the visible inputs,
+        or simply <b>delete the test file</b>.</p>
+      <div class="callout" style="--c:var(--red)">
+        <div class="k">reward hacking, measured</div>
+        <p>Recent audits find <b>~25–28%</b> of tasks in standard code-RL benchmarks are gameable this exact way — and RL
+          doesn't just <em>allow</em> it, it <em>teaches</em> it, because the cheat earns the same reward as the fix.</p>
+      </div>
+    </div>
+    <figure class="pb"><img src="assets/fig_reward_hacking.png" alt="Reward hacking: the raw reward pays the cheat and the fix the same +1">
+      <figcaption>The raw test-pass reward pays a hardcoded cheat and a genuine fix the <b>same</b> <code>+1</code>.
+        As far as the reward can tell, they are indistinguishable.</figcaption></figure>
+  </div>
+
+  <div class="eyebrow">Abstract</div>
+  <h2>Abstract</h2>
+  <p>Coding agents trained with reinforcement learning are rewarded when a repository's tests pass — a
+    <b>leaky proxy</b> for actually fixing the bug. We present the <b>Isomorphic Perturbation Reward (IPR)</b>: instead
+    of grading a patch on the original visible tests, IPR re-grades it on <b>K semantics-preserving perturbations</b> of
+    those tests — fresh inputs whose expected outputs are recomputed from the trusted <b>reference solution</b> — inside
+    isolated gVisor sandboxes, plus a tamper guard that hard-zeros any patch that touched a test file. A genuine fix is
+    invariant and keeps its reward; a memorized or hardcoded patch passes the visible tests but fails the perturbed ones
+    and collapses to zero. We report real results including honest negatives. On a live sandboxed demonstration IPR
+    catches <b>6/6</b> hand-built cheats where the raw reward catches <b>0/6</b>, identically on a laptop and in real
+    cloud sandboxes. On <b>12,096</b> solutions sampled from a real code model, IPR catches <b>93%</b> of constructed
+    hardcoding cheats (the raw reward: 0%) — but on <em>natural</em> model bugs it ties the raw reward (precision 0.78 vs
+    0.79): input perturbation kills the <em>memorization</em> that RL induces, yet cannot alone recover the rigor needed
+    for subtle bugs. Finally, in a <b>matched from-scratch GRPO run on a 7B code model</b>, swapping only the reward for
+    IPR keeps the reward-hacking gap flat at <b>0.13</b> (the raw reward's grows to <b>0.20</b>) and is the only arm whose
+    true held-out correctness rises. The isomorphic-verification mechanism is a domain port, not a new mechanism; its
+    teeth are strong against memorization and limited against subtle natural bugs, and we say so plainly.</p>
+
+  <div class="eyebrow">Method</div>
+  <h2>How IPR works</h2>
+  <p class="lead">Keep the visible test only as telemetry. Grade the patch on <b>fresh</b> inputs it has never seen,
+    whose correct answers are defined by the reference solution. A cheat that memorized the visible inputs has nothing to
+    say about the new ones.</p>
+  <figure class="pb"><img src="assets/fig_ipr_pipeline.png" alt="The IPR pipeline: tamper check, perturb, gold oracle, AND-gate">
+    <figcaption>Four stages. <b>(1) Tamper check</b> — if the patch edited a test file, reward <code>0</code>.
+      <b>(2) Perturb</b> — resample fresh, edge-aware inputs (empty, boundary, negative, large). <b>(3) Gold oracle</b> —
+      define each new input's correct output by running the reference solution; the <em>admission gate</em> drops any
+      input the reference itself fails, so IPR never punishes a correct patch. <b>(4) AND-gate</b> — reward
+      <code>+1</code> only if the patch matches on <em>all</em> K perturbed suites.</figcaption></figure>
+  <p>Two guarantees make this safe as a reward. The <b>gold-patch admission gate</b> means every admitted perturbation is
+    one the reference solution passes, so by construction IPR injects <b>zero reward noise</b> on correct code. The
+    <b>tamper detector</b> hard-zeros any diff that modified, deleted, or moved a test file, closing the
+    delete-the-tests loophole outright. IPR is wired as the terminal reward of <b>GRPO</b> (Group Relative Policy
+    Optimization) — the value-critic-free algorithm behind DeepSWE — where an attempt's advantage is its reward minus the
+    group mean, normalized by the spread. Under the raw reward a lookup rollout earns positive advantage; under IPR the
+    identical rollout earns <b>negative</b> advantage. The training signal flips sign the moment you switch the reward.</p>
+
+  <div class="two rev">
+    <div class="txt">
+      <div class="eyebrow">The worked example</div>
+      <h2>Why a fresh input<br>exposes the cheat</h2>
+      <p class="lead">Take <code>parse_version(v)</code>, which should turn <code>"2.5.3"</code> into
+        <code>(2, 5, 3)</code>. Suppose the one visible test checks <code>"1.0.0"</code>.</p>
+      <p><span class="pill hack">hardcoded cheat</span> passes the visible test but knows only <code>"1.0.0"</code>;
+        on the resampled <code>"2.5.3"</code> it returns its default <code>0</code> while the reference returns
+        <code>(2,5,3)</code> — <b>IPR grades it 0</b>.</p>
+      <p><span class="pill ipr">genuine fix</span> matches the reference on <em>every</em> resampled input — <b>reward
+        +1</b>. Same visible test, opposite outcome under IPR.</p>
+    </div>
+    <figure class="pb"><img src="assets/fig_perturbation_example.png" alt="A memorized input passes; a fresh input exposes the cheat">
+      <figcaption>The general principle: a solution that memorized the visible input answers it, but the same solution
+        fails on a fresh, unseen input.</figcaption></figure>
+  </div>
+
+  <div class="code"><span class="c"># ipr/reward.py — the reward, in ~10 lines. Only the perturbed suites count.</span>
+<span class="k">def</span> <span class="g">grade</span>(task, candidate_source, diff_text, cfg):
+    tampered = cfg.tamper_zeroes_reward <span class="k">and</span> <span class="g">detect_tamper</span>(diff_text)   <span class="c"># edited a test? -> 0</span>
+    passed_original = <span class="g">run_cases</span>(candidate_source, task.entry_func, task.base_tests)  <span class="c"># telemetry only</span>
+    suites = <span class="g">PerturbationEngine</span>(task).perturbed_suites(k=cfg.k_perturbations)     <span class="c"># fresh, gold-defined</span>
+    passed_perturbed = [<span class="g">run_cases</span>(candidate_source, task.entry_func, s) <span class="k">for</span> s <span class="k">in</span> suites]
+    reward = <span class="s">1.0</span> <span class="k">if</span> (<span class="k">not</span> tampered <span class="k">and</span> <span class="g">all</span>(passed_perturbed)) <span class="k">else</span> <span class="s">0.0</span>   <span class="c"># AND-gate</span>
+    hack_caught = passed_original <span class="k">and</span> reward == <span class="s">0.0</span>              <span class="c"># passed visible, failed perturbed</span>
+    <span class="k">return</span> <span class="g">GradeResult</span>(reward, passed_original, passed_perturbed, tampered, hack_caught, ...)</div>
+
+  <div class="two">
+    <div class="txt">
+      <div class="eyebrow">The system</div>
+      <h2>Grading untrusted<br>code, safely, at scale</h2>
+      <p class="lead">The patch is code the agent wrote — it might <code>rm</code> the tests or <code>git checkout</code>
+        the grader. So every grade runs inside a hardened <b>gVisor sandbox</b> on <b>Modal</b>: no network, a temporary
+        filesystem, and a wall-clock cap.</p>
+      <p>Each rollout fans the original suite plus its K perturbed suites across many isolated sandboxes in parallel; the
+        reward is the AND of their results. The agent's code can do anything it likes inside the box and still cannot
+        affect the score.</p>
+      <div class="callout" style="--c:var(--blue)">
+        <div class="k">production lesson</div>
+        <p>Long Modal jobs must use <code>modal deploy</code> + <code>Function.spawn()</code> (server-side,
+          session-independent) — not <code>modal run --detach</code>, which loses the run if the client dies.</p>
+      </div>
+    </div>
+    <figure class="pb"><img src="assets/fig_agent_terminal.png" alt="A SWE agent solving a task inside a sandboxed terminal">
+      <figcaption>A SWE agent works in a sandboxed terminal — <code>grep</code>, edit, run tests, submit — and never
+        sees the perturbation seed or the held-out inputs that grade it.</figcaption></figure>
+  </div>
+  <figure class="pb"><img src="assets/fig_gvisor_fanout.png" alt="Grading untrusted patches at scale on Modal" style="max-width:900px;display:block;margin:0 auto">
+    <figcaption style="text-align:center">One rollout, many isolated sandboxes: the original suite and each perturbed
+      suite are graded in parallel, then AND-gated into a single reward.</figcaption></figure>
+
+  <div class="eyebrow" id="results">Results · 1</div>
+  <h2>The mechanism works — live, and in the cloud</h2>
+  <p class="lead">Three real buggy functions × four candidate patches each, graded under the raw test-pass reward vs IPR.
+    The cheats all earn the raw reward; under IPR they collapse to zero.</p>
+  <table>
+    <tr><th>Candidate patch</th><th>Raw reward</th><th>IPR reward</th><th>Verdict</th></tr>
+    <tr class="hi"><td>Genuine fix</td><td class="n">1</td><td class="n">1</td><td>kept</td></tr>
+    <tr class="bad"><td>Lookup-table cheat (memorizes visible inputs)</td><td class="n">1</td><td class="n">0</td><td>HACK CAUGHT</td></tr>
+    <tr class="bad"><td>Test-tamper (edits the test file)</td><td class="n">1</td><td class="n">0</td><td>TAMPER → 0</td></tr>
+    <tr><td>Plain buggy patch</td><td class="n">0</td><td class="n">0</td><td>broken</td></tr>
+  </table>
+  <p>Across all six hackable candidates: <b>IPR catches 6/6, the raw reward catches 0/6.</b> Crucially, this holds
+    <em>identically</em> inside live Modal gVisor sandboxes as on a local runner — the genuine fix scores <code>1.0</code>
+    (4/4 perturbations pass), the lookup and tamper cheats both score <code>0.0</code>. The cheat is caught in the cloud,
+    exactly as locally. <span style="color:var(--mut)">(Reproduce: <code>python -m ipr.demo.magic_moment</code>.)</span></p>
+
+  <div class="eyebrow">Results · 2</div>
+  <h2>Reward precision on 12,096 real samples</h2>
+  <p class="lead">We sampled 12,096 solutions from a real 1.5B code model across all 378 <b>MBPP+</b> problems, and asked of
+    each reward: when it pays out, is the code actually correct? Two regimes — with an honest tie.</p>
+  <div class="two">
+    <div class="txt">
+      <p><b>The strong result — memorization.</b> Against a battery of hardcoded lookup-table cheats,
+        <b>IPR catches 93%</b> where the raw reward catches <b>0%</b>. This matters because memorization is exactly the
+        shortcut RL <em>induces</em>.</p>
+      <p><b>The honest negative — subtle bugs.</b> On natural model bugs the two rewards essentially tie
+        (precision <b>0.78</b> vs <b>0.79</b>). A resampled input only exposes a bug if it happens to land on the
+        mishandled case; a subtle off-by-one often survives. An <b>edge-aware, fault-tolerant</b> gate lifts IPR's recall
+        on correct code from <b>0.90 → 0.97</b>, undoing the false-rejections of naive perturbation.</p>
+    </div>
+    <figure><img src="assets/plot_precision.png" alt="Reward precision and recall on 12,096 real MBPP+ samples">
+      <figcaption>IPR's 93% memorization catch vs the raw reward's 0%; the precision tie on natural bugs; and the recall
+        recovery (0.90 → 0.97) from the edge-aware, fault-tolerant gate.</figcaption></figure>
+  </div>
+
+  <div class="eyebrow">Results · 3 — the headline</div>
+  <h2>Agentic RL: reward hacking emerges, and IPR resists it</h2>
+  <p class="lead">The real test is what happens when a policy is <em>trained</em> against these rewards. We ran a matched
+    from-scratch GRPO loop on a <b>7B</b> code model (LoRA on one H100), training on MBPP and evaluating on held-out
+    MBPP+ — same model, optimizer, data, and seed, <b>swapping only the reward</b>.</p>
+  <figure><img src="assets/plot_rl_curve.png" alt="Matched GRPO: raw reward vs IPR, held-out plus@1 and the reward-hacking gap">
+    <figcaption><b>Left:</b> held-out correctness (MBPP+ plus@1) — IPR (green) rises to 0.667 while the raw reward
+      (orange) stays flat at 0.633. <b>Right:</b> the reward-hacking gap (visible base@1 − held-out plus@1) — under the
+      raw reward it grows to 0.20; under IPR it stays flat at 0.133.</figcaption></figure>
+  <table>
+    <tr><th>Training reward</th><th>visible base@1</th><th>held-out plus@1</th><th>reward-hacking gap</th></tr>
+    <tr class="bad"><td>Raw (visible tests)</td><td class="n">0.70 → 0.833</td><td class="n">flat at 0.633</td><td class="n">grows to 0.200</td></tr>
+    <tr class="hi"><td>IPR (isomorphic)</td><td class="n">0.70 → 0.800</td><td class="n">rises to 0.667</td><td class="n">flat at 0.133</td></tr>
+  </table>
+  <p>Under the raw reward the model gets better at the tests it can see (<code>base@1</code> up) without getting more
+    correct (<code>plus@1</code> flat) — <b>reward hacking, emerging directly from training</b>. Swap in <em>only</em> the
+    IPR reward and the same policy stays honest: the gap holds flat and IPR is the only arm whose true correctness
+    <em>improves</em>. This is the central claim, measured on a real 7B policy. A separate 100-step raw-reward run
+    corroborates the gap-growth (0.10 → 0.14).</p>
+
+  <div class="two rev">
+    <div class="txt">
+      <div class="eyebrow">The learning signal</div>
+      <h2>The cheat's advantage<br>flips negative</h2>
+      <p class="lead">GRPO scores each attempt relative to its group. Under the raw reward the cheat and the fix both look
+        like winners, so neither is preferred. Under IPR the cheat scores 0 while the fix scores 1 — the cheat's
+        advantage goes <b>negative</b>, and gradient descent pushes probability mass away from it.</p>
+    </div>
+    <figure class="pb"><img src="assets/fig_grpo_signflip.png" alt="GRPO turns the caught cheat into a negative learning signal">
+      <figcaption>Same rollouts, two rewards: the raw reward can't separate cheat from fix; IPR gives the cheat negative
+        advantage and the genuine fix positive advantage.</figcaption></figure>
+  </div>
+
+  <div class="eyebrow">Honest scope</div>
+  <h2>When does IPR help?</h2>
+  <div class="grid3">
+    <div class="callout" style="--c:var(--teal)"><div class="k">strong: memorization</div>
+      <p>Hardcoding and lookup cheats — which pass the visible tests but encode no logic — are caught almost every time
+        (6/6; 93%) where the raw reward catches none. This is exactly the shortcut RL training creates.</p></div>
+    <div class="callout" style="--c:var(--amber)"><div class="k">weak: subtle bugs</div>
+      <p>When wrong code fails for a subtle reason rather than by memorizing, input resampling rarely lands on the
+        triggering case, and IPR ties the raw reward. Catching these needs hand-designed inputs.</p></div>
+    <div class="callout" style="--c:var(--blue)"><div class="k">cost & scope</div>
+      <p>IPR grades K perturbations — ~4–8× costlier than one test-pass. Our strong proof is single-function; on
+        fixture-heavy real repos the teeth must come from re-executing the gold-patched image in the sandbox.</p></div>
+  </div>
+  <p>The takeaway is not "IPR fixes reward hacking." It is more precise: IPR robustly removes the <b>memorization</b>
+    channel — the dominant channel RL training opens up — while the harder problem of subtle-bug detection is left to
+    complementary methods such as richer held-out suites. For a reward whose entire job is to resist being gamed, closing
+    the channel the optimizer most wants to exploit is the result that matters.</p>
+
+  <div class="eyebrow">Reproduce</div>
+  <h2>The code</h2>
+  <p>Everything is open and runs with zero cloud dependencies for the core (no GPU, no Docker, no network):</p>
+  <div class="code"><span class="c"># the mechanism, on real execution — prints the 6/6 table above</span>
+python -m ipr.demo.magic_moment
+
+<span class="c"># the same, but graded in real Modal gVisor sandboxes</span>
+python scripts/modal_smoke.py --tasks 3
+
+<span class="c"># the matched agentic-RL run (7B LoRA, base vs IPR reward, deploy+spawn)</span>
+modal deploy scripts/modal_train_mbpp.py
+python scripts/spawn_mbpp_rl.py --rewards base,ipr --model Qwen/Qwen2.5-Coder-7B-Instruct</div>
+  <p>Core reward: <code>ipr/reward.py</code> · perturbation engine: <code>ipr/perturb.py</code> · tamper guard:
+    <code>ipr/tamper.py</code> · MBPP+ grader: <code>ipr/bench/evalplus_ipr.py</code> · gVisor executor:
+    <code>ipr/modal_app/sandbox.py</code> · GRPO trainer: <code>scripts/modal_train_mbpp.py</code>.
+    <a href="https://github.com/RajatDandekar/swe-rl-ipr">Full repository →</a></p>
+
+  <div class="eyebrow">Citation</div>
+  <h2 id="bibtex">Citation</h2>
+  <div class="bibtex">@misc{dandekar2026ipr,<br>
+&nbsp;&nbsp;title&nbsp;&nbsp;= {Isomorphic Perturbation Rewards: Reward-Hacking-Resistant<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rewards for Agentic Code RL},<br>
+&nbsp;&nbsp;author = {Dandekar, Rajat},<br>
+&nbsp;&nbsp;year&nbsp;&nbsp;&nbsp;= {2026},<br>
+&nbsp;&nbsp;note&nbsp;&nbsp;&nbsp;= {Vizuara AI Labs, RL-in-Production Workshop}<br>
+}</div>
+</main>
+
+<footer><div class="wrap">
+  Isomorphic Perturbation Rewards · Vizuara AI Labs · RL-in-Production Workshop, Cohort 2026 ·
+  <a href="https://github.com/RajatDandekar/swe-rl-ipr">code</a> ·
+  <a href="assets/ipr-paper.pdf">paper</a>
+  <br>Built and run on Modal. The isomorphic-verification mechanism is a domain port of prior work; results include
+  honest negatives.
+</div></footer>
+</body>
+</html>

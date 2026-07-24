@@ -1,0 +1,58 @@
+{
+  "meta": {
+    "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "reward_kind": "base",
+    "steps": 2,
+    "group_size": 4,
+    "lr": 0.0001,
+    "batch_problems": 2,
+    "eval_every": 1,
+    "ipr_k": 6,
+    "seed": 99,
+    "n_train": 20,
+    "n_eval": 8,
+    "device": "cuda"
+  },
+  "history": [
+    {
+      "step": 0,
+      "reward_kind": "base",
+      "mean_train_reward": 0.875,
+      "n_active_groups": 1,
+      "eval_base@1": 0.625,
+      "eval_plus@1": 0.625,
+      "eval_gap": 0.0,
+      "n_eval": 8
+    },
+    {
+      "step": 1,
+      "reward_kind": "base",
+      "mean_train_reward": 1.0,
+      "n_active_groups": 0,
+      "eval_base@1": 0.625,
+      "eval_plus@1": 0.625,
+      "eval_gap": 0.0,
+      "n_eval": 8
+    }
+  ],
+  "final_eval": {
+    "step": 1,
+    "reward_kind": "base",
+    "mean_train_reward": 1.0,
+    "n_active_groups": 0,
+    "eval_base@1": 0.625,
+    "eval_plus@1": 0.625,
+    "eval_gap": 0.0,
+    "n_eval": 8
+  },
+  "first_eval": {
+    "step": 0,
+    "reward_kind": "base",
+    "mean_train_reward": 0.875,
+    "n_active_groups": 1,
+    "eval_base@1": 0.625,
+    "eval_plus@1": 0.625,
+    "eval_gap": 0.0,
+    "n_eval": 8
+  }
+}

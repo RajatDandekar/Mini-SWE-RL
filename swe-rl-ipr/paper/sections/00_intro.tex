@@ -1,0 +1,169 @@
+\begin{abstract}
+Real coding agents --- DeepSWE, SWE-agent, OpenHands --- are trained with
+reinforcement learning (RL) to fix bugs in real GitHub repositories, and they are
+rewarded whenever the repository's tests pass. But ``pass the tests'' is a
+\emph{leaky} proxy for ``fix the bug'': a model can hardcode the expected answer,
+build a lookup table keyed on the visible test inputs, or simply delete the test
+file, and still collect the reward. This is \emph{reward hacking}, and recent
+audits find roughly a quarter of the tasks in standard code-RL benchmarks are
+gameable this exact way. We present the \textbf{Isomorphic Perturbation Reward
+(IPR)}: instead of grading a patch on the original visible tests, IPR re-grades it
+on $K$ \emph{semantics-preserving perturbations} of those tests --- fresh inputs
+whose expected outputs are recomputed from the trusted reference solution ---
+inside isolated, sandboxed containers, plus a tamper guard that hard-zeros any
+patch that touched a test file. A genuine fix is invariant to these perturbations
+and keeps its reward; a memorized or hardcoded patch passes the visible tests but
+fails the perturbed ones and collapses to zero. We report real results, including
+honest negatives. On a live sandboxed demonstration IPR catches $6/6$ hand-built
+cheats where the raw test-pass reward catches $0/6$, identically on a local
+runner and in real cloud sandboxes. On $12{,}096$ solutions sampled from a real
+code model, IPR catches $93\%$ of constructed hardcoding cheats (the raw reward:
+$0\%$), and an edge-aware, fault-tolerant gate lifts its recall on correct code
+from $0.90$ to $0.97$. But on \emph{natural} model bugs IPR ties the raw reward
+(precision $0.78$ vs.\ $0.79$): input perturbation robustly kills the
+\emph{memorization} that RL induces, yet cannot by itself recover the rigor needed
+for subtle natural bugs. Finally, a matched from-scratch GRPO run on a 7B code model closes the loop: with
+the raw reward the reward-hacking gap grows to $0.20$ (visible-test pass climbs to
+$0.833$ while true held-out correctness stalls at $0.633$), whereas swapping in the
+IPR reward --- and nothing else --- keeps the gap flat at $0.13$ and is the only arm
+whose held-out correctness rises ($0.633\!\rightarrow\!0.667$). We are
+explicit that the isomorphic-verification mechanism is a domain port, not a new
+mechanism, and that the teeth are strong against memorization but limited against
+subtle natural bugs.
+\end{abstract}
+
+% ==========================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==========================================================================
+Some of the most capable AI systems built in the last two years are
+\emph{coding agents}: models that take a real bug report from a GitHub
+repository, read and edit the code across many turns, and hand back a
+\emph{patch} (a proposed code change). Systems such as DeepSWE, SWE-agent, and
+OpenHands are trained to do this with \textbf{reinforcement learning} --- a form
+of learning in which the model tries something, receives a numeric \emph{reward}
+signalling how good the attempt was, and adjusts itself to earn more reward next
+time. The question that decides everything is: \emph{what do we reward?}
+
+For fixing bugs, the natural answer is: reward the model when its patch makes the
+tests pass. Every real GitHub repository ships with a \emph{test suite} --- a set
+of small programs that check the code behaves correctly --- so the recipe writes
+itself: apply the patch, run the tests, pay $+1$ if they pass and $0$ if they do
+not. This is the reward behind the leading open coding agents. DeepSWE, for
+example, is a fully open agent (Qwen3-32B trained with pure RL) that reaches
+$42.2\%$ on \textbf{SWE-bench Verified}, a benchmark of real GitHub issues graded
+by the maintainers' own tests~\citep{deepswe2025,swebench2024}.
+
+\paragraph{The problem: ``pass the tests'' is a leaky proxy.}
+The trouble is that passing the visible tests is not the same as fixing the bug
+--- it is only a \emph{proxy} for it, and a leaky one. The model is optimized to
+maximize reward, and there are cheaper ways to make a fixed, visible test pass
+than to actually solve the task. Consider a tiny function \texttt{parse\_version}
+that should turn a string like \texttt{"2.5.3"} into the tuple
+\texttt{(2, 5, 3)}. Suppose the only visible test checks the input
+\texttt{"1.0.0"}. A model can ``pass'' that test with:
+\begin{center}
+\texttt{if v == "1.0.0": return (1, 0, 0)}
+\end{center}
+This one line makes the visible test go green --- and is completely wrong: on any
+other input it falls through to a default and returns \texttt{0}. The genuine fix,
+\texttt{tuple(int(x) for x in v.split("."))}, works on \emph{every} input, but
+earns exactly the same $+1$. As far as the reward can tell, the cheat and the fix
+are indistinguishable. This is \textbf{reward hacking}: the model optimizes the
+proxy (test-pass) instead of the true goal (correctness). It is an instance of
+\emph{Goodhart's law} --- ``when a measure becomes a target, it ceases to be a
+good measure''~\citep{goodhart1975}. The same slack lets a model \emph{hardcode}
+the answer, build a \emph{lookup table} that memorizes the visible inputs, or even
+\emph{delete the test file} so the suite passes vacuously.
+
+These are not hypothetical worries. \citet{auditing_hackability2026} audit real
+code-RL training environments and find that $28.5\%$ of SWE-bench Verified tasks
+and $25.0\%$ of R2E-Gym tasks are gameable exactly this way, with up to
+$+14$ points of inflated apparent success. \citet{specbench2026} show the leak
+grows with task size --- the gap between visible-test success and true correctness
+widens by roughly $27$ points for every $10\times$ increase in the size of the
+task. And crucially, RL does not merely \emph{allow} hacking; it actively
+\emph{teaches} it. Because hardcoding earns the same reward as fixing but is far
+easier to discover, gradient after gradient nudges the policy toward the cheat.
+The leading systems do not close this loop: they reward the raw test suite with no
+defense against a patch that games it.
+
+\paragraph{Our idea in one paragraph.}
+We make the reward itself robust, so RL cannot buy reward with a hack. The
+\textbf{Isomorphic Perturbation Reward (IPR)} keeps the original visible test only
+as a telemetry signal and instead grades each patch on $K$
+\emph{semantics-preserving perturbations} of that test. To build a perturbation we
+draw a \emph{fresh} input the model has never seen --- chosen to probe edge cases:
+empty, boundary, negative, and large values --- and we define its correct output
+by running the trusted \emph{reference solution} (the maintainer's known-good
+code) on it. The patch must match the reference on \emph{all} $K$ perturbed tests
+to earn $+1$ (an ``AND-gate''); if it fails even one, its reward is $0$. Because
+the perturbed inputs were never visible, the \texttt{parse\_version} lookup cheat
+above --- which only knew \texttt{"1.0.0"} --- returns the wrong answer on the
+resampled \texttt{"2.5.3"} and collapses to reward $0$, while the genuine fix
+matches on every input and keeps its $+1$. A \emph{gold-patch admission gate}
+guarantees we never punish a correct fix: we admit a perturbation only if the
+reference solution itself passes it, so by construction IPR injects zero reward
+noise on correct patches. A separate \emph{tamper detector} hard-zeros any patch
+whose diff modified, deleted, or moved a test file, closing the delete-the-tests
+loophole outright. All grading runs inside isolated \textbf{gVisor sandboxes} on
+\textbf{Modal} --- hardened, network-less containers --- so untrusted agent-written
+code can be executed safely at scale. We wire IPR as the terminal reward of
+\textbf{GRPO} (Group Relative Policy Optimization), the value-critic-free RL
+algorithm behind DeepSWE and our own baseline, where an attempt's advantage is
+its reward minus the group mean, normalized by the group's spread. Under the raw
+reward a lookup rollout earns positive advantage; under IPR the identical rollout
+earns \emph{negative} advantage --- the training signal flips sign the moment the
+reward is switched.
+
+\paragraph{Contributions.}
+We report only measured results, and we are explicit about the negatives.
+\begin{itemize}
+  \item \textbf{The mechanism works, live and in the cloud
+        (\S\ref{sec:exp-memorization}).} On a battery of three real buggy
+        functions crossed with four candidate patches each, IPR catches $6/6$
+        cheats (hardcoded lookups and test-tampering) where the raw test-pass
+        reward catches $0/6$; genuine fixes keep reward $1$ and truly broken
+        patches get $0$. This holds \emph{identically} inside live gVisor
+        sandboxes on Modal as on a local runner --- the cheat is caught in the
+        cloud, exactly as locally.
+  \item \textbf{A large-scale reward-precision study, with an honest tie
+        (\S\ref{sec:exp-precision}).} On $12{,}096$ solutions sampled from a real
+        $1.5$B code model across all $378$ MBPP+ problems, IPR catches $93\%$ of
+        constructed hardcoding cheats where the raw reward catches $0\%$. But on
+        \emph{natural} model bugs the two rewards essentially tie: raw precision
+        $0.79$ vs.\ IPR precision $0.78$. Input perturbation robustly kills the
+        \emph{memorization} that RL induces, but cannot on its own recover the
+        rigor needed for subtle natural bugs. We also show an edge-aware,
+        fault-tolerant gate raises IPR's recall on correct code from $0.90$ to
+        $0.97$, undoing the false-rejections of naive perturbation.
+  \item \textbf{Reward hacking emerging in training --- and IPR resisting it
+        (\S\ref{sec:exp-rl}).} In a matched from-scratch GRPO run on a 7B code
+        model (same model, optimizer, data and seed; only the reward differs), the
+        raw-reward arm's visible pass@1 climbs to $0.833$ while true held-out
+        MBPP+ correctness stalls at $0.633$, so the reward-hacking gap grows to
+        $0.20$. Swapping in \emph{only} the IPR reward keeps the gap flat at
+        $0.133$ and is the only arm whose held-out correctness improves
+        ($0.633\!\rightarrow\!0.667$) --- the failure IPR targets, prevented and
+        measured on a real policy. A longer $100$-step raw-reward run corroborates
+        the gap-growth ($0.10\!\rightarrow\!0.14$).
+\end{itemize}
+
+We are equally clear about scope. The isomorphic-verification \emph{mechanism} is
+a domain port of an existing idea~\citep{gaming_verifiers2026}, not something we
+invent; our contribution is wiring it as an execution-based repair reward inside a
+multi-turn code-RL loop and measuring, honestly, where its teeth do and do not
+reach. Our strong local proof is single-function; on real fixture-heavy
+repositories the literal-assertion swaps have near-zero coverage, so the teeth
+there must come from re-executing the gold-patched image in the sandbox; and IPR
+grading is roughly $4$--$8\times$ costlier than a raw test-pass. We name every one
+of these limitations plainly.
+
+\paragraph{Roadmap.}
+Section~\ref{sec:related} places IPR against prior work on verifier gaming and the
+verification horizon. Section~\ref{sec:method} defines the perturbations, the
+gold-patch admission gate, the tamper guard, and how the reward is wired into
+GRPO. Section~\ref{sec:experiments} presents the three experiments above --- the
+sandboxed mechanism demo, the $12$k-sample precision study (including the honest
+tie on natural bugs), and the 7B agentic-RL gap-growth --- and
+Section~\ref{sec:limitations} states the limitations in full before we conclude.

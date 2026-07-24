@@ -1,0 +1,46 @@
+% ===========================================================================
+% Isomorphic Perturbation Rewards: Reward-Hacking-Resistant Rewards
+% for Agentic Code RL.  Assembled paper (main file owns the preamble).
+% Build:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+% ===========================================================================
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{bbm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
+
+% --- shared helper commands used across section fragments ---
+\newcommand{\TODO}[1]{\textcolor{red}{[\textbf{TODO:} #1]}}
+
+\graphicspath{{figures/}{./}}
+
+\title{\textbf{Isomorphic Perturbation Rewards:}\\
+\large Reward-Hacking-Resistant Rewards for Agentic Code RL}
+\author{Vizuara AI Labs \\ \small RL-in-Production Workshop, Cohort 2026}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\input{sections/00_intro}
+\input{sections/10_background}
+\input{sections/20_method}
+\input{sections/30_system}
+\input{sections/40_setup}
+\input{sections/50_results}
+\input{sections/60_examples}
+\input{sections/70_closing}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

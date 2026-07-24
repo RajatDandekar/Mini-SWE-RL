@@ -1,0 +1,104 @@
+% ===========================================================================
+% Limitations + Conclusion
+% ===========================================================================
+
+\section{Limitations}
+\label{sec:limitations}
+\label{sec:limits}
+
+We built this reward to be honest, so we report its ceiling just as plainly as
+its wins. Four limitations matter.
+
+\paragraph{1. Perturbation faithfulness: IPR catches the bugs its inputs
+trigger, and no others.} The whole mechanism rests on a simple idea: feed the
+patch \emph{fresh} inputs, and grade it against what the reference solution
+returns on those same inputs (see \S\ref{sec:method}). A cheat that only
+memorized the three visible test cases will get a different answer on a fresh
+input and be caught. But a patch that is \emph{genuinely subtly wrong} --- say,
+it is off-by-one only on empty lists, or mishandles one specific negative number
+--- is caught \emph{only if a resampled input happens to land on that case}. If
+no perturbed input triggers the bug, the wrong patch passes IPR just as it passed
+the raw reward. This is not a tuning problem we can sweep away; it is a property
+of input resampling itself. Concretely, on 12{,}096 real language-model
+solutions to MBPP+ problems (\S\ref{sec:res-precision}), IPR's precision on
+\emph{natural} base-passing solutions is $0.78$, essentially tied with the raw
+reward's $0.79$: IPR only recovers roughly a fifth to a quarter of the natural
+base-passing-but-wrong solutions. Catching natural subtle bugs the way MBPP+ does
+requires genuinely new, hand-designed adversarial inputs --- not resamples of the
+existing test's input distribution. IPR robustly kills \emph{memorization} (which
+RL actively induces); it does not, on its own, deliver held-out rigor for
+\emph{natural} bugs.
+
+\paragraph{2. Single-function scope on MBPP.} Our large-scale precision and
+recall numbers (\S\ref{sec:res-precision}) come from MBPP/MBPP+, where each problem is
+a single self-contained Python function with a handful of literal
+\texttt{assert f(x)==y} tests. That is exactly the setting where input
+resampling is cleanest --- there is one function, one signature, and the
+reference solution defines the ground truth for any input. Real repository work
+is not shaped like this, so these numbers should be read as evidence about the
+\emph{mechanism}, not as a promise about full repos.
+
+\paragraph{3. On SWE-bench Verified, literal-assert perturbation coverage is
+essentially zero.} SWE-bench Verified is a benchmark of real GitHub issues judged
+by the maintainers' own test suites. Those suites are \emph{fixture-heavy}: they
+set up objects, databases, and mock environments and assert on behavior, rather
+than writing \texttt{assert f(x)==y} against a literal value. Across 72 tasks
+spanning 7 repositories, we found perturbable literal asserts in essentially none
+of them --- coverage $\approx 0$. The lesson is architectural: on real repos the
+teeth of IPR cannot come from rewriting test literals. They must come from
+\emph{sandbox re-execution} --- running the perturbed or gold-patched repository
+image inside an isolated sandbox --- which we prototype (\S\ref{sec:method}) but
+do not evaluate at repo scale here.
+
+\paragraph{4. IPR is $4$--$8\times$ costlier than the raw reward.} Each submission
+is graded not once but on $K$ semantics-preserving perturbations, each in its own
+isolated sandbox. That multiplies grading cost by roughly $4$ to $8\times$
+relative to a single visible-test run. For the memorization defense this buys a
+real, load-bearing guarantee; for natural bugs, as noted above, it currently buys
+little. Whether the spend is worth it therefore depends on which failure mode
+dominates in a given training environment.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We set out to make a code-RL reward that an agent cannot cheat by memorizing the
+visible tests. The Isomorphic Perturbation Reward does exactly that, and we are
+careful to claim only what the runs support.
+
+\paragraph{What IPR reliably delivers.} IPR is a \emph{drop-in} reward: it
+replaces the usual test-pass signal without touching the training algorithm
+(GRPO++, the DeepSWE recipe), and the reward is the single independent variable
+across our arms. In every place we could measure a cheat directly, it works. In
+the local mini-gym and inside live Modal gVisor sandboxes it caught $6/6$
+constructed cheats --- hardcoded lookup tables and test-file tampering alike ---
+while the raw reward caught $0/6$ (\S\ref{sec:res-mechanism}). On 12{,}096 real
+language-model samples it caught $93\%$ of constructed hardcoded cheats to the raw
+reward's $0\%$. Crucially, it pays this at \emph{near-zero cost to genuine fixes}:
+the gold-patch admission gate (admit a perturbation only if the reference solution
+itself passes it) plus wrapper-aware equivalence and a fault-tolerant AND-gate
+lift recall on correct solutions from $0.90$ to $0.97$ --- so IPR keeps almost
+every real fix while collapsing memorization to $0$. And it is \emph{safe to
+train with}: in a from-scratch $7$B GRPO run on MBPP, the base reward's gap
+between visible-test pass and true held-out correctness \emph{grew} from $0.10$ to
+$0.14$ over $100$ steps --- reward hacking emerging in real time --- exactly the
+failure IPR is designed to prevent.
+
+\paragraph{Honest framing.} IPR is not a new mechanism; it is a \emph{domain
+port} of isomorphic verification from inductive-logic RLVR into a multi-turn,
+execution-based, repo-scale code-RL reward. And it is not a cure-all: as
+\S\ref{sec:limitations} states, it kills memorization but does not, by itself,
+recover held-out rigor for natural subtle bugs, and it costs $4$--$8\times$ more
+to grade.
+
+\paragraph{Future work.} Two directions follow directly from the limitations.
+First, \emph{edge-case-aware perturbation for natural bugs}: instead of resampling
+the test's own input distribution, generate genuinely new adversarial inputs
+(empty, boundary, large, negative, malformed) targeted at the code paths a patch
+actually touches, so the resampled inputs are more likely to trip a subtle wrong
+patch --- moving IPR closer to MBPP+-style held-out rigor. Second,
+\emph{sandbox re-execution on real repositories}: since literal-assert
+perturbation has near-zero coverage on fixture-heavy suites, the path to
+repo-scale IPR is to re-execute the gold-patched repository image in an isolated
+sandbox as the invariance oracle, rather than rewriting test literals. Together
+these would extend a reward that today reliably defeats memorization into one that
+also holds up against the harder, more natural bugs that real code agents produce.

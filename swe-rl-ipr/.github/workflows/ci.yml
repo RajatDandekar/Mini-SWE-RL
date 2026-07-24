@@ -1,0 +1,77 @@
+name: ci
+
+# The IPR reward core is stdlib-only, so CI needs no GPU, Docker, or network.
+# The `test` job lints/type-checks/tests across the two supported Pythons; the
+# `smoke` job proves the whole pipeline runs end-to-end offline (`ipr run-all`).
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+# Cancel superseded runs on the same ref to save CI minutes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: lint + typecheck + test (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install (editable, with dev extras)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev]'
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      # Research code — surfaced as advisory, never blocks the pipeline.
+      - name: Typecheck (mypy)
+        continue-on-error: true
+        run: mypy ipr
+
+      - name: Test (pytest)
+        run: pytest -q
+
+  smoke:
+    name: offline end-to-end smoke (ipr run-all)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install (editable, with dev extras)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev]'
+
+      # The reward core + localgym are stdlib-only; ingest hits HuggingFace over
+      # HTTP but falls back to the local mini-gym when the network is absent, so
+      # this stays green with no secrets, GPU, or Docker.
+      - name: Run pipeline offline (20 training rounds)
+        run: ipr run-all --rounds 20

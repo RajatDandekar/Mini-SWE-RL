@@ -1,0 +1,26 @@
+% =========================================================================
+% GROUNDED TABLE — reward precision on 12,096 real LLM samples (FACTS §3c).
+% 12,096 solutions (7,930 unique) sampled from Qwen2.5-Coder-1.5B on H100 across
+% all 378 MBPP+ problems, graded 3 ways: base tests (raw reward), MBPP+ plus
+% tests (held-out ground truth), and IPR.
+%
+% Two regimes, reported HONESTLY:
+%  (a) constructed hardcoded cheats — IPR catches 93%, raw catches 0%.
+%  (b) natural LLM samples          — precision is a TIE (raw 0.79 vs IPR 0.78);
+%      the edge-aware inputs + fault-tolerant AND-gate lift recall 0.90 -> 0.97
+%      WITHOUT lifting the natural-bug catch rate.
+% Every number is measured (FACTS.md §3c). Do NOT invent additional cells.
+% (No \multirow so the table builds under the paper's minimal preamble.)
+% =========================================================================
+\begin{tabular}{llcc}
+\toprule
+Regime & Reward & Precision $\uparrow$ & Recall $\uparrow$ \\
+\midrule
+Constructed cheats  & Raw test-pass          & catches $0\%$  & --- \\
+                    & IPR (this work)        & catches $93\%$ & --- \\
+\midrule
+Natural LLM samples & Raw test-pass          & 0.79 & --- \\
+                    & IPR, naive             & 0.78 & 0.90 \\
+                    & IPR, edge-aware + tol.  & 0.78 & 0.97 \\
+\bottomrule
+\end{tabular}

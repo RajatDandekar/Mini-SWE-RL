@@ -1,0 +1,13 @@
+# Core (ipr/ + localgym + demo + tests): standard library only. Nothing to install.
+
+# The Modal / GPU stack (built in ipr/modal_app, harness, train) needs these.
+# Pinned loosely; the build agents set exact versions against current APIs.
+modal>=0.64
+datasets>=2.19          # R2E-Gym / SWE-bench Verified / SpecBench loaders
+huggingface-hub>=0.23
+vllm>=0.6               # rollout server (or sglang)
+# One of the RL trainers (pick per train/config.yaml):
+# skyrl  |  verl  |  rllm
+transformers>=4.44
+torch>=2.4
+pyyaml>=6

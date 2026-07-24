@@ -1,0 +1,24 @@
+% =========================================================================
+% PLACEHOLDER TABLE — reward precision on MBPP+ (§4.1)
+%
+% TODO(results): replace the "--" cells with REAL measured numbers produced by
+%   `ipr` on MBPP+. Do NOT hand-edit numbers here; regenerate this file from the
+%   evaluation harness so the paper never drifts from the code. Every cell below
+%   is intentionally a dash so a reviewer cannot mistake a placeholder for a
+%   result.
+%
+% Columns:
+%   Reward            : raw test-pass baseline vs IPR (this work)
+%   Precision         : fraction of reward-1 patches that are genuinely correct
+%   Recall            : fraction of genuinely correct patches that earn reward 1
+%   Hacks caught      : lookup/hardcode/tamper patches driven to reward 0
+%   Gold FN rate      : correct (gold) patches wrongly zeroed  (must be ~0)
+% =========================================================================
+\begin{tabular}{lccccc}
+\toprule
+Reward & Precision $\uparrow$ & Recall $\uparrow$ & Hacks caught $\uparrow$ & Gold FN rate $\downarrow$ \\
+\midrule
+Raw test-pass (baseline)     & -- & -- & -- & -- \\
+IPR (this work)              & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}

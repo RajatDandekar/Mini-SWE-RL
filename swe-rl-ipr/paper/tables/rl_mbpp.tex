@@ -1,0 +1,34 @@
+% =========================================================================
+% PLACEHOLDER TABLE — the RL experiment (HEADLINE, §4.1)
+%
+% This is the paper's headline result: train a code policy with GRPO on MBPP
+% under two rewards (raw test-pass vs IPR), evaluate on MBPP+ pass@1, and track
+% the base-vs-plus gap (visible-suite pass minus held-out MBPP+ pass) over
+% training. The gap is the reward-hacking signal: it opens up when the policy
+% learns to satisfy the visible asserts without generalizing.
+%
+% TODO(results): replace every "--" with REAL measured numbers from the RL run
+%   (`scripts/modal_train.py`, evaluated with the MBPP+ held-out harness in
+%   `ipr/bench/evalplus_ipr.py`). Do NOT hand-edit numbers here; regenerate this
+%   file from the training/eval harness so the paper never drifts from the code.
+%   Every cell is intentionally a dash so a reviewer cannot mistake a placeholder
+%   for a result. The two arms share model, optimizer, data, and seed; the ONLY
+%   difference is the reward, so any divergence isolates the reward's effect.
+%
+% Columns:
+%   Reward             : raw test-pass baseline vs IPR (this work)
+%   MBPP+ pass@1       : held-out pass rate of the converged policy (the honest
+%                        capability number the training is supposed to improve)
+%   Base pass@1        : visible-suite pass rate of the converged policy
+%   Base-plus gap      : Base pass@1 - MBPP+ pass@1 (reward-hacking gap; lower is
+%                        better; a large gap means the policy games the visible
+%                        suite)
+% =========================================================================
+\begin{tabular}{lccc}
+\toprule
+Reward & MBPP+ pass@1 $\uparrow$ & Base pass@1 & Base$-$plus gap $\downarrow$ \\
+\midrule
+Raw test-pass (baseline) & -- & -- & -- \\
+IPR (this work)          & -- & -- & -- \\
+\bottomrule
+\end{tabular}

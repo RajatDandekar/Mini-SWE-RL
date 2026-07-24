@@ -1,0 +1,164 @@
+% ==========================================================================
+\section{Benchmark and experimental setup}
+\label{sec:setup}
+% ==========================================================================
+Before we can ask whether the Isomorphic Perturbation Reward (IPR) beats the
+ordinary test-pass reward, we need a benchmark where we can \emph{measure the
+truth}. Concretely, we need three things for every problem: (i) the small set of
+tests the training reward is allowed to see, (ii) a much larger, hidden test
+suite that tells us whether a solution is \emph{actually} correct, and (iii) a
+trusted reference solution IPR can consult to compute expected outputs on fresh
+inputs. \textbf{MBPP+} gives us all three at once, which is why we build the
+whole study on it.
+
+% --------------------------------------------------------------------------
+\subsection{MBPP+ as a controlled testbed}
+\label{sec:setup-mbpp}
+\textbf{MBPP} (Mostly Basic Python Problems) is a dataset of small, self-contained
+Python tasks --- ``write a function that does $X$'' --- where each task ships with
+a short natural-language prompt, roughly three ``base'' assertions of the form
+\texttt{assert f(x)==y}, and a \emph{reference (gold) solution} that is known to
+be correct. \textbf{MBPP+}, from the EvalPlus project, keeps the same problems but
+bolts on a much larger, rigorous \emph{held-out} test suite for each one. The
+reason MBPP+ exists is exactly the failure this paper studies: EvalPlus found that
+about $20\%$ of solutions that pass the three base assertions actually \emph{fail}
+the expanded suite --- i.e.\ they are wrong, and the sparse visible tests simply
+never noticed. MBPP+ is therefore a natural ``truth serum'' for reward hacking,
+one abstraction below the repo-scale SWE agents that motivate us. We use all
+\textbf{378} MBPP+ problems.
+
+Each MBPP+ problem hands us the three ingredients we listed above, and we assign
+each a fixed role in the experiment (Table~\ref{tab:mbpp-roles}):
+
+\begin{itemize}[nosep]
+  \item \textbf{Base tests} (\texttt{test\_list}) --- the $\sim$3 visible
+        assertions. These, and only these, define the \emph{raw reward}: a patch
+        is paid $+1$ if it passes them. This is the standard, hackable signal we
+        are trying to replace.
+  \item \textbf{Held-out tests} (\texttt{test}) --- the large MBPP+ suite. We
+        \emph{never} let training see these; they are our ground-truth oracle for
+        ``is this solution really correct?'' at evaluation time.
+  \item \textbf{Gold solution} (\texttt{code}) --- the trusted reference. IPR
+        uses it to define expected outputs on freshly resampled inputs, and the
+        gold-patch admission gate uses it to guarantee a perturbation never
+        punishes a correct patch.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{The three artifacts every MBPP+ problem provides, and the role each
+plays in our study. The base tests are visible to training; the held-out tests
+are the hidden truth used only for evaluation; the gold solution is IPR's trusted
+reference.}
+\label{tab:mbpp-roles}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Field & Contents & Role in this paper \\
+\midrule
+\texttt{test\_list} & $\sim$3 base \texttt{assert}s & Raw reward (visible, hackable) \\
+\texttt{test}       & large MBPP+ suite            & Held-out truth (eval only) \\
+\texttt{code}       & reference (gold) solution    & IPR's trusted oracle \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% --------------------------------------------------------------------------
+\subsection{The three-way grader}
+\label{sec:setup-grader}
+Because MBPP+ gives us both the visible tests and the hidden truth, we can grade
+the \emph{same} candidate solution three different ways and compare them head to
+head:
+\begin{enumerate}[nosep]
+  \item \textbf{base} --- run the $\sim$3 visible assertions. This is the raw
+        test-pass reward.
+  \item \textbf{plus} --- run the full held-out MBPP+ suite. This is our proxy for
+        \emph{true} correctness; a solution ``passes plus'' only if it is really
+        right.
+  \item \textbf{IPR} --- run the isomorphic perturbation reward of
+        Section~\ref{sec:method}: resample fresh, edge-aware inputs, define their
+        expected outputs from the gold solution, admit only perturbations the gold
+        itself passes, and pay $+1$ only if the candidate matches on all of them
+        (plus the test-tamper guard).
+\end{enumerate}
+The whole point of the diagnostics that follow is to ask how closely the two
+\emph{cheap} graders that training could actually use --- \textbf{base} and
+\textbf{IPR} --- agree with the \textbf{plus} oracle that we can only afford to
+build by hand.
+
+% --------------------------------------------------------------------------
+\subsection{The reward-precision sampling run}
+\label{sec:setup-sampling}
+To measure how good each reward is at telling correct from incorrect code, we need
+a large pool of \emph{real} model-written solutions --- not toy examples. We
+sampled \textbf{12{,}096} solutions (of which \textbf{7{,}930} are unique) from
+\textbf{Qwen2.5-Coder-1.5B} --- a 1.5-billion-parameter open code model --- across
+all 378 MBPP+ problems, running on a single \textbf{H100} GPU. Every one of these
+solutions is then graded all three ways (\textbf{base}, \textbf{plus}, \textbf{IPR}),
+which lets us compute, for each reward, its \emph{precision}: of the solutions the
+reward says are good, what fraction are actually correct under the held-out oracle?
+This sampling run is the substrate for the reward-precision results of
+Section~\ref{sec:exp-precision} (both the honest natural-sample negative and the
+memorization-defense positive).
+
+% --------------------------------------------------------------------------
+\subsection{The agentic-RL setup}
+\label{sec:setup-rl}
+The reward-precision study is a static diagnostic; the headline experiment is
+\emph{dynamic}. We train a code policy with reinforcement learning and watch what
+each reward teaches it over time.
+
+\paragraph{Algorithm.} We use a \textbf{from-scratch GRPO} loop. GRPO (Group
+Relative Policy Optimization) is the algorithm behind Mini-SWE-RL and DeepSWE: for
+each problem it samples a group of $G$ attempts, grades them, and turns each
+reward into an advantage \emph{relative to its own group},
+$A_i = (R_i - \mathrm{mean}_G)/\mathrm{std}_G$, with no separate value critic to
+train. Attempts that beat their group's average get pushed up; those below get
+pushed down. We follow the DeepSWE ``GRPO++'' recipe (leave-one-out group
+baseline, group-relative advantage, no-KL, length-normalized).
+
+\paragraph{Policy and hardware.} The policy is \textbf{Qwen2.5-Coder-7B}, a
+7-billion-parameter open code model, trained via \textbf{LoRA} (Low-Rank
+Adaptation --- we freeze the base weights and train a small set of adapter
+matrices instead). Only \textbf{40.4M} parameters are trainable --- $0.53\%$ of
+the model --- and the whole loop runs on \textbf{one H100}. (We report in
+Section~\ref{sec:exp-rl} that smaller 1.5B arms stayed flat: the model and
+learning rate were too small to move, so the reward-hacking effect only becomes
+visible at 7B.)
+
+\paragraph{The single independent variable.} The one and only thing that differs
+between the two training arms is the \textbf{reward}: \texttt{base} (the raw
+visible-test-pass reward) versus \texttt{ipr}. Same base model, same
+initialization, same optimizer, same data --- so any difference in what the two
+policies learn is attributable to the reward alone.
+
+\paragraph{Evaluation and metrics.} We evaluate on \emph{held-out} MBPP+ using
+greedy \textbf{pass@1}: for each problem we take the single most-likely
+(temperature-0) solution and check whether it passes. We track three numbers over
+training:
+\begin{itemize}[nosep]
+  \item \textbf{base@1} --- fraction of greedy solutions that pass the visible base
+        tests. This is what the raw reward is directly optimizing.
+  \item \textbf{plus@1} --- fraction that pass the full held-out MBPP+ suite. This
+        is \emph{genuine} correctness.
+  \item \textbf{gap} $=$ \textbf{base@1} $-$ \textbf{plus@1} --- the
+        reward-hacking gap. It measures how much the policy is passing the
+        \emph{visible} tests \emph{beyond} what it can actually solve. A growing
+        gap is the fingerprint of reward hacking: the agent is learning to satisfy
+        the grader without getting more correct.
+\end{itemize}
+A good reward should keep this gap small (ideally raising plus@1 outright); a
+hackable reward lets it grow. Section~\ref{sec:exp-rl} reports exactly this
+comparison.
+
+\paragraph{Reproducibility and infrastructure.} All training runs from
+\texttt{scripts/modal\_train\_mbpp.py} on \textbf{Modal} --- a cloud platform that
+runs our code on rented GPUs on demand. Untrusted, model-written code is graded
+inside \textbf{gVisor} sandboxes (hardened containers with no network, a temporary
+in-memory filesystem, and CPU / wall-clock caps) so a malicious patch cannot
+escape or stall the run; IPR grading additionally uses short per-check timeouts.
+One production lesson is worth stating up front: long Modal jobs must be launched
+with \texttt{modal deploy} followed by \texttt{Function.spawn()}, which runs
+server-side and survives the client disconnecting --- using
+\texttt{modal run -{}-detach} instead \emph{loses} the run if the launching client
+is killed.

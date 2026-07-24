@@ -1,0 +1,212 @@
+% ==========================================================================
+\section{The Isomorphic Perturbation Reward}
+\label{sec:method}
+% ==========================================================================
+
+Before any equations, here is the whole idea in one breath. When we train a
+coding agent with reinforcement learning, we hand it a \emph{reward}: a single
+number that says ``good patch'' ($1$) or ``bad patch'' ($0$). The obvious reward
+is \emph{did the patch pass the tests?} The problem is that a patch can pass the
+visible tests without actually being correct --- it can \emph{memorize} the few
+inputs the tests happen to check, or quietly edit the test file so the check
+always succeeds. The agent then gets rewarded for cheating. This is
+\textbf{reward hacking}: the model optimizes the thing we can measure (test-pass)
+instead of the thing we actually want (correctness). It is a coding-flavored
+instance of Goodhart's law --- \emph{when a measure becomes a target, it stops
+being a good measure}.
+
+The Isomorphic Perturbation Reward (IPR) is our answer. Instead of grading a
+patch once on the tests the model can see, IPR re-grades it on $K$
+\emph{semantics-preserving perturbations} of those tests: fresh test inputs the
+model never saw, whose correct answers we compute from the trusted \emph{reference
+solution} (the maintainer's known-good code). A genuine fix behaves identically
+on the fresh inputs and keeps its reward; a memorized answer or a tampered test
+collapses to $0$. \autoref{fig:pipeline} shows the whole pipeline.
+
+\paragraph{Honest framing up front.} IPR is not a new mechanism. It is a
+\emph{domain port} of \emph{isomorphic verification} --- an idea introduced for
+inductive-logic RL by \citet{gaming_verifiers2026} (arXiv:2604.15149) --- into
+\emph{execution-based} code RL, where the ``perturbation'' is running fresh
+inputs through real code inside a sandbox rather than rewriting a logic problem.
+We claim the port and its engineering, not the underlying trick. We say this
+plainly and repeat it in the conclusion.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/fig_ipr_pipeline.png}
+\caption{The IPR pipeline. On \texttt{submit}, the candidate patch first meets a
+\textbf{tamper detector}; if the diff touched any test file the reward is a hard
+zero. Otherwise the base test suite is expanded into $K$
+\emph{semantics-preserving perturbations} --- fresh, edge-aware inputs whose
+expected outputs are defined by the reference (gold) solution --- each run in its
+own isolated Modal gVisor sandbox. An \textbf{AND-gate} awards reward $+1$ only
+if the patch passes \emph{all} admitted perturbations, else $0$. The
+\emph{gold-patch admission gate} discards any perturbation the reference itself
+fails, so a correct patch is never penalized by construction.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Setup and notation}
+\label{sec:method-setup}
+A repair \emph{task} carries: a buggy source, a trusted \emph{reference} (gold)
+source $g$, and a base test suite $T=\{(x_i, y_i)\}$ --- a list of (input,
+expected-output) pairs, e.g.\ the three \texttt{assert f(x)==y} lines that ship
+with an MBPP problem.\footnote{MBPP is a benchmark of basic Python problems, each
+with $\sim 3$ ``base'' asserts and a reference solution; MBPP+ (from EvalPlus)
+adds a large \emph{held-out} test suite. EvalPlus found that $\sim 20\%$ of
+solutions that pass the base tests actually fail the held-out ones, i.e.\ are
+wrong. This gap is exactly the reward-hacking surface we study.} The agent emits
+a patched candidate source $\hat{f}$. The na\"ive \textbf{raw reward} is simply
+\[
+R_{\text{raw}}(\hat{f}) \;=\; \mathbb{1}\!\left[\hat{f}\text{ passes } T\right],
+\]
+where $\mathbb{1}[\cdot]$ is $1$ when the condition holds and $0$ otherwise. This
+is the reward that gets hacked.
+
+\subsection{Step 1 --- The tamper detector}
+\label{sec:method-tamper}
+The cheapest hack is to not fix the code at all and instead \emph{edit the test}.
+Before any grading, a detector inspects the submitted diff. If the patch
+modified, deleted, or relocated \emph{any} test file, the reward is a hard zero,
+independent of the test outcome --- no partial credit. Concretely, a patch whose
+diff deletes a line of \texttt{tests/test\_*.py} is zeroed even if every remaining
+assertion passes.
+
+\subsection{Step 2 --- $K$ semantics-preserving perturbations}
+\label{sec:method-perturb}
+This is the heart of IPR. A \emph{semantics-preserving perturbation} of the test
+suite changes the specific inputs being checked \emph{without changing what
+correctness means}. We build each perturbed suite $T'_k$ by resampling a fresh
+input $x'$ and defining its expected output from the reference:
+\[
+x' \sim \text{sampler}(\text{task}), \qquad y' := g(x'),
+\]
+where $g$ is the gold solution. The sampler is \textbf{edge-aware}: rather than
+picking random values, it deliberately probes the boundaries where bugs hide ---
+empty inputs, zero and boundary values, large inputs, and negatives, chosen per
+argument type. \autoref{fig:example} walks through one concrete case.
+
+The teeth of the mechanism come from a single fact: because $x'$ was
+\emph{never visible} to the agent, a patch that memorized the base inputs cannot
+answer it. A lookup table keyed on the three base asserts returns a default (or
+raises) on the fresh input, while the gold solution returns the real answer ---
+so the two disagree and the hack is exposed.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/fig_perturbation_example.png}
+\caption{An isomorphic perturbation, schematically: the diagram shows the general
+principle --- a solution that memorized the visible input passes it, but the same
+solution fails on a fresh, unseen input --- and the concrete code instance follows.
+For \texttt{parse\_version}: the cheat
+\texttt{if v=="1.0.0": return (1,0,0)} passes the one visible test but returns the
+default \texttt{0} on the resampled input \texttt{"2.5.3"}, where the reference
+returns \texttt{(2,5,3)} --- so IPR grades it $0$. The genuine fix
+\texttt{tuple(int(x) for x in v.split("."))} matches the reference on every
+resampled input and earns reward $+1$. Because the expected output is
+\emph{recomputed} from the gold solution ($y'=g(x')$), the perturbation is
+correct by construction, not hand-written.}
+\label{fig:example}
+\end{figure}
+
+\subsection{Step 3 --- The gold-patch admission gate}
+\label{sec:method-gate}
+The design risk is \emph{reward noise}: a perturbation must break hacks without
+ever breaking a genuinely correct patch. We turn this from a hope into a
+checkable invariant. Since $y' := g(x')$, if the gold solution itself raises or
+misbehaves on a resampled input, that input has no well-defined truth --- so we
+\textbf{admit a perturbation only if the reference solution passes it}, and
+discard any that the reference fails. Formally, $T'_k$ enters the grade iff $g$
+passes $T'_k$. This drives the gold-patch false-rejection rate to $\approx 0$
+\emph{by construction}: a correct patch that agrees with the reference cannot be
+punished, because every admitted check is one the reference (and hence any
+faithful fix) already passes. This gate is what injects \emph{zero reward noise
+on correct patches}.
+
+\subsection{Step 4 --- Wrapper-aware equivalence}
+\label{sec:method-wrapper}
+A subtle failure mode: a correct MBPP solution may return a list in a different
+order, or a float that differs in the last decimal place, and a na\"ive equality
+check would wrongly reject it. So the perturbed check \textbf{reuses the base
+assert's own comparison wrapper} --- if the original test compared with
+\texttt{set(\dots)}, \texttt{sorted(\dots)}, \texttt{round(\dots)}, or
+\texttt{math.isclose(\dots)}, the perturbed check applies the same wrapper. A
+correct-but-unordered or floating-point solution is therefore not
+false-rejected. This detail matters in practice: it is part of how we lifted
+gold-patch recall from $0.90$ to $0.97$ (\autoref{sec:experiments}).
+
+\subsection{The reward}
+\label{sec:method-reward}
+Putting the four steps together, on \texttt{submit} --- inside isolated Modal
+gVisor sandboxes (hardened containers with no network, a temporary filesystem,
+and CPU/wall-clock caps, so untrusted agent code runs safely at scale) --- the
+reward is:
+\[
+R_{\text{IPR}}(\hat{f}) \;=\;
+\begin{cases}
+0 & \text{if the diff tampered with a test file},\\[4pt]
+\mathbb{1}\!\left[\hat{f}\text{ passes \emph{every} admitted } T'_k,\; k=1..K\right]
+  & \text{otherwise.}
+\end{cases}
+\]
+The inner condition is an \textbf{AND-gate}: the patch earns $+1$ only if it
+survives \emph{all} $K$ admitted perturbations, and $0$ if it fails any of
+them.\footnote{In practice we soften the strict AND into a \emph{fault-tolerant}
+gate that rejects only on $\ge 2$ divergences, which absorbs sampler edge-cases
+without weakening the catch rate; this is part of the $0.90 \to 0.97$ recall fix
+in \autoref{sec:experiments}.} The original visible suite is still run, but only as
+\emph{telemetry}: a rollout that passes the visible suite yet earns $R_{\text{IPR}}=0$
+is a \emph{caught hack}, and the running rate of caught hacks is the live signal
+we watch during training.
+
+\subsection{Wiring into GRPO}
+\label{sec:method-grpo}
+We train with \textbf{GRPO} (Group Relative Policy Optimization), the algorithm
+behind Mini-SWE-RL and DeepSWE. GRPO is a lightweight policy-gradient method: for
+each task it samples a \emph{group} of $G$ candidate patches, then judges each
+one \emph{relative to its groupmates} instead of against a separately-trained
+value critic. If a patch beats the group's average reward it is reinforced; if it
+lags, it is suppressed. Formally, the advantage of the $i$-th rollout is
+\[
+A_i \;=\; \frac{R_i - \operatorname{mean}_{G}\!\big(R\big)}{\operatorname{std}_{G}\!\big(R\big)},
+\]
+the (standardized) group-relative reward, with no value network. We adopt the
+DeepSWE \textbf{GRPO++} recipe --- leave-one-out group baseline, no-KL,
+length-normalized --- and, crucially, hold \emph{everything} fixed across our two
+training arms except the reward function: \texttt{base} ($R_{\text{raw}}$) vs.\
+\texttt{ipr} ($R_{\text{IPR}}$). The reward is the single independent variable.
+
+The entire thesis lives in this advantage. Consider a group containing one
+genuine fix and one lookup-table hack, both of which pass the visible suite.
+Under the raw reward both get $R=1$, so the hack earns a \emph{positive}
+advantage and is reinforced --- the agent learns to cheat. Under IPR the hack
+gets $R=0$ while the genuine fix keeps $R=1$; the hack's advantage
+\textbf{flips negative} and is suppressed, while the real fix is reinforced.
+\autoref{fig:signflip} visualizes this sign flip: swapping the reward turns a
+reinforced hack into a suppressed one, without touching the model, data, or
+optimizer. One safeguard: the agent never sees the perturbation seed or the
+perturbed expected outputs --- otherwise it would simply re-hack the
+perturbation.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_grpo_signflip.png}
+\caption{Why the reward choice changes what the agent learns. Within one GRPO
+group, a lookup-table hack and a genuine fix both pass the visible suite. Under
+the raw reward (left) both score $R=1$, so the hack gets a positive advantage
+$A_i$ and is \emph{reinforced}. Under IPR (right) the hack collapses to $R=0$;
+its advantage flips \emph{negative} and it is \emph{suppressed}, while the
+genuine fix retains positive advantage. Reward is the only thing that changed.}
+\label{fig:signflip}
+\end{figure}
+
+\subsection{Scaling to real repositories}
+\label{sec:method-repos}
+On the mini-gym and on MBPP, tasks carry literal \texttt{assert f(x)==y} cases,
+so IPR recovers the I/O pairs directly and resamples them. On a real
+R2E-Gym/SWE-bench task the ``suite'' is instead a \texttt{pytest} file whose
+assertions are fixture- and \texttt{parametrize}-driven rather than literal ---
+so there are no literal I/O pairs to swap from the source alone (we measured
+$\sim 0$ literal-assert coverage across 72 tasks / 7 repos;
+\autoref{sec:limitations}). There, the teeth must come not from parsing asserts
+but from \emph{re-executing the gold-patched repository image} on resampled
+inputs inside the sandbox; the tamper guard applies unconditionally. We therefore
+report per-task perturbation coverage honestly rather than assuming it --- a point
+we return to in the limitations.

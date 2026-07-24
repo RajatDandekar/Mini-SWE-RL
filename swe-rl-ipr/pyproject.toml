@@ -1,0 +1,98 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ipr"
+version = "0.1.0"
+description = "Isomorphic Perturbation Reward — a cheat-proof, execution-based reward for repo-scale SWE-RL"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Rajat Dandekar / Vizuara" }]
+keywords = ["reinforcement-learning", "swe-rl", "reward-hacking", "grpo", "code-generation", "sandbox"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+# The reward CORE is stdlib-only, on purpose: ipr/{types,perturb,tamper,reward,
+# runner,cli}.py + localgym + the magic-moment demo run with an empty environment.
+dependencies = []
+
+[project.optional-dependencies]
+# train + eval + `ipr run-all` need numpy/pyyaml (GRPO curves, config parsing).
+run = ["numpy>=1.26", "pyyaml>=6"]
+# cloud-only, lazily imported: Modal gVisor sandbox + HuggingFace task ingestion.
+cloud = ["modal>=0.64", "datasets>=2.19", "huggingface-hub>=0.23"]
+# the 7-14B GRPO++ pod stack (rollout + policy). Cloud-only, lazily imported.
+train = ["torch>=2.4", "transformers>=4.44", "vllm>=0.6"]
+# everything a contributor needs to run tests, lint, and type-check locally.
+dev = ["numpy>=1.26", "pyyaml>=6", "pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+ipr = "ipr.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/vizuara/swe-rl-ipr"
+Documentation = "https://github.com/vizuara/swe-rl-ipr/blob/main/ARCHITECTURE.md"
+
+[tool.setuptools.packages.find]
+include = ["ipr*"]
+
+[tool.setuptools.package-data]
+# ship the demo dashboard assets + training config with the wheel.
+ipr = ["train/config.yaml", "demo/dashboard/*.html", "demo/dashboard/*.json"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = [
+    "E402",   # module-level import not at top: sys.path shims + lazy cloud imports
+    "E501",   # line-length is enforced by the formatter, not the linter
+    "B008",   # function call in default arg (argparse Namespace factories)
+    "B905",   # zip(..., strict=) not required on research code targeting 3.10
+    "UP007",  # keep Optional[X]/Union syntax readable for 3.10
+    "E741",   # allow single-char names (math-heavy reward/perturb code)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# the AST-heavy adapter walks/rewrites nodes; loosen naming + complexity there.
+"ipr/adapters/pytest_ast.py" = ["E402", "N802", "B006", "C901"]
+# The ipr/** reward core is FROZEN source (authored + verified upstream): its
+# public surface, import order, and 3.10-era typing style are intentional and
+# must not be rewritten by the linter. Silence purely-stylistic findings there
+# (import sorting, unused-import shims kept for re-export, X|None vs Optional,
+# semicolon one-liners, unused loop vars) while keeping real logic checks (F,B)
+# active on the newly-authored tests/scripts.
+"ipr/**" = ["I001", "F401", "F541", "F841", "E702", "B007", "UP015", "UP035", "UP037", "UP045"]
+# tests may use bare asserts / long literal tables freely.
+"tests/*" = ["E501", "F841", "B011"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.mypy]
+# Match the interpreter running mypy (repo venv is 3.14): pinning 3.10 makes mypy
+# reject numpy's 3.12+ `type` statement stubs before it ever type-checks ipr.
+# Source still targets >=3.10 at runtime; this only affects the checker's view.
+python_version = "3.12"
+ignore_missing_imports = true
+# research code: non-strict on purpose. Lazily-imported cloud deps (modal,
+# datasets, torch, vllm) and stdlib-only core stay type-checkable without a
+# full stub install.
+check_untyped_defs = false
+disallow_untyped_defs = false
+warn_unused_ignores = false
+warn_return_any = false
+no_implicit_optional = false

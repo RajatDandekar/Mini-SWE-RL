@@ -1,0 +1,17 @@
+include README.md
+include ARCHITECTURE.md
+include FINDINGS.md
+include LICENSE
+include requirements.txt
+
+# ship demo + config assets with sdist
+recursive-include ipr/train *.yaml
+recursive-include ipr/demo/dashboard *.html *.json
+
+# keep build cruft out of the sdist
+global-exclude *.py[cod]
+global-exclude __pycache__/*
+prune .venv
+prune .cache
+prune reports
+prune tests

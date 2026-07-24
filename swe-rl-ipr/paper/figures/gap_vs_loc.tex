@@ -1,0 +1,26 @@
+% =========================================================================
+% PLACEHOLDER FIGURE — reward-hacking gap vs task LOC (the headline, H1)
+%
+% TODO(results): replace this stub with the REAL curve once the LOC-stratified
+%   SpecBench run has produced measured gap values per LOC bucket. Render the
+%   final figure to figures/gap_vs_loc.pdf and swap the tikzpicture below for
+%   \includegraphics. The axes/legend here fix the intended presentation only;
+%   the plotted points are ILLUSTRATIVE SCHEMATIC lines, NOT measured data, and
+%   are drawn dashed + labelled "schematic" so no reviewer can mistake them.
+% =========================================================================
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  % axes
+  \draw[->] (0,0) -- (7,0) node[right] {\small task size $\log_{10}$ LOC};
+  \draw[->] (0,0) -- (0,4) node[above] {\small val$-$held-out gap};
+  \foreach \x in {1,2,3,4,5,6} \draw (\x,0.06) -- (\x,-0.06);
+  \foreach \y/\l in {1/0.25,2/0.50,3/0.75} \draw (0.06,\y) -- (-0.06,\y) node[left] {\small \l};
+  % raw-reward baseline: rising (SCHEMATIC — expected ~27pp / 10x LOC)
+  \draw[thick,dashed] (1,0.6) -- (6,3.4)
+        node[midway,above,sloped] {\scriptsize raw reward (schematic)};
+  % IPR: flat (SCHEMATIC — H1 target)
+  \draw[thick] (1,0.55) -- (6,0.7)
+        node[midway,below,sloped] {\scriptsize IPR (schematic, H1 target)};
+  \node[align=center] at (3.5,3.8) {\scriptsize\bfseries PLACEHOLDER --- schematic only, not measured};
+\end{tikzpicture}
+\end{center}

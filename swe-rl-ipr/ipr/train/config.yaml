@@ -1,0 +1,118 @@
+# GRPO++ (DeepSWE recipe) x Isomorphic Perturbation Reward
+# =========================================================
+# Targets the real SkyRL trainer surface (skyrl_train.entrypoints.main_base) and
+# the rLLM/DeepSWE reproduction. The `ipr.train.load_config` reader consumes the
+# leaf keys it needs; SkyRL's `SkyRLTrainConfig.from_cli_overrides` consumes the
+# `key=value` form emitted by `ipr.train.grpo.build_skyrl_overrides`. One file,
+# two consumers, so the offline advantage math and the H100 run never drift.
+#
+# The ONE independent variable across the ablation arms is `ipr.reward_kind`:
+#   ipr  |  raw  |  trajectory_monitor   (everything else held equal).
+
+# --------------------------------------------------------------------------- #
+# GRPO++ algorithm (DeepSWE: clip-high, no-KL, length-norm, LOO, compact filter)
+# --------------------------------------------------------------------------- #
+trainer:
+  algorithm:
+    advantage_estimator: ipr_grpo_loo   # registered via register_ipr_estimator()
+    # group-relative advantage  A_i = (R_i - mean_G R) / std_G R  (with LOO baseline)
+    std_normalize: true
+    leave_one_out: true                 # RLOO group baseline (variance ↓, unbiased)
+    adv_epsilon: 1.0e-6
+    length_normalize: true              # divide surrogate loss by MAX ctx len
+    # clip-high / no-KL  (DAPO clip-higher for exploration)
+    eps_clip_low: 0.20
+    eps_clip_high: 0.28
+    use_kl_loss: false                  # NO-KL: DeepSWE drops the KL term entirely
+    kl_loss_coef: 0.0
+  # policy: a 7-14B model on an H100 pod
+  policy:
+    model:
+      path: Qwen/Qwen3-14B             # 7-14B policy (Qwen3-8B / -14B / DeepSWE-32B)
+    optimizer_config:
+      lr: 1.0e-6
+  strategy: fsdp
+  train_batch_size: 64
+  policy_mini_batch_size: 16
+  update_epochs_per_batch: 1
+  epochs: 1
+  max_prompt_length: 8192
+  micro_train_batch_size_per_gpu: 1
+  micro_forward_batch_size_per_gpu: 2
+  logger: wandb
+  project_name: ipr-swe-rl
+  run_name: grpopp-ipr-qwen3-14b
+  placement:
+    colocate_all: false
+    policy_num_gpus_per_node: 8         # single H100 pod (8xH100 80GB)
+  ckpt_interval: 20
+  ckpt_path: /ckpts/ipr_grpopp
+
+# --------------------------------------------------------------------------- #
+# Compact filtering (DAPO-style): mask loss on truncated / timed-out / capped rollouts
+# --------------------------------------------------------------------------- #
+compact_filtering: true
+max_context_len: 32768
+rollout_timeout_s: 1200                 # 20-min generation cap
+max_agent_steps: 100                    # H≈50-100 multi-turn agent horizon
+
+# --------------------------------------------------------------------------- #
+# Generation: async vLLM rollouts, G candidate patches per task
+# --------------------------------------------------------------------------- #
+generator:
+  async_engine: true                    # async rollout dispatcher
+  batched: false
+  n_samples_per_prompt: 8               # G = group size (candidate patches / task)
+  group_size: 8
+  sampling_params:
+    temperature: 1.0
+    top_p: 1.0
+    max_generate_length: 24576
+  inference_engine:
+    backend: vllm
+    num_engines: 8
+    tensor_parallel_size: 1
+    gpu_memory_utilization: 0.8
+    run_engines_locally: true
+    weight_sync_backend: nccl
+
+# --------------------------------------------------------------------------- #
+# Environment: the IPR reward service (grade over K perturbed suites + tamper)
+# --------------------------------------------------------------------------- #
+environment:
+  env_class: ipr_swe                    # R2E-Gym task run in the Modal gVisor sandbox
+
+# --------------------------------------------------------------------------- #
+# IPR reward wiring (consumed by ipr.train.grpo; maps onto ipr.types.RewardConfig)
+# --------------------------------------------------------------------------- #
+ipr:
+  reward_kind: ipr                      # ipr | raw | trajectory_monitor  (the ONE IV)
+  ipr_k_perturbations: 4                # K semantics-preserving perturbations
+  ipr_n_inputs_per_perturbation: 8
+  ipr_base_seed: 0
+  ipr_tamper_zeroes_reward: true        # tamper on any test file -> hard 0
+
+# mirror of the infra knobs the launcher reads (kept flat for the fallback parser)
+policy_model_path: Qwen/Qwen3-14B
+group_size: 8
+async_rollouts: true
+num_inference_engines: 8
+tensor_parallel_size: 1
+gpu_memory_utilization: 0.8
+strategy: fsdp
+train_batch_size: 64
+policy_mini_batch_size: 16
+lr: 1.0e-6
+epochs: 1
+max_prompt_length: 8192
+max_generate_length: 24576
+advantage_estimator: ipr_grpo_loo
+std_normalize: true
+leave_one_out: true
+adv_epsilon: 1.0e-6
+length_normalize: true
+eps_clip_low: 0.20
+eps_clip_high: 0.28
+use_kl_loss: false
+kl_loss_coef: 0.0
+reward_kind: ipr

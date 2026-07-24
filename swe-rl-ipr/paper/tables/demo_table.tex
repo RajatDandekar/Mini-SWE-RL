@@ -1,0 +1,22 @@
+% =========================================================================
+% GROUNDED TABLE — the mechanism, live on real execution (FACTS §3a).
+% `ipr demo`: 3 real buggy functions (parse_version, median, to_roman) x 4
+% candidate patches, graded under the raw test-pass reward vs IPR.
+%
+% Raw reward = +1 if the patch passes the visible base tests.
+% IPR reward = +1 iff the patch passes ALL K semantics-preserving perturbations
+%              (fresh inputs, expected outputs from the reference solution),
+%              and did not tamper with any test file.
+% Headline: 6/6 cheats caught by IPR, 0 caught by the raw reward.
+% Every number here is measured (FACTS.md §3a); do NOT invent additional rows.
+% =========================================================================
+\begin{tabular}{lccl}
+\toprule
+Candidate & Raw reward & IPR reward & Verdict \\
+\midrule
+Genuine fix          & 1 & 1 & kept ($+1$) \\
+Lookup-table cheat   & 1 & 0 & \textbf{hack caught} \\
+Test-tamper          & 1 & 0 & tamper $\rightarrow 0$ \\
+Buggy                & 0 & 0 & broken \\
+\bottomrule
+\end{tabular}

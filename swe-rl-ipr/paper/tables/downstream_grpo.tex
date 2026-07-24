@@ -1,0 +1,25 @@
+% =========================================================================
+% PLACEHOLDER TABLE — memorization control: hardcode/lookup cheats (§4.3)
+%
+% (Filename kept as downstream_grpo.tex for \input compatibility; the training
+%  trajectory it used to hold is now in tables/rl_mbpp.tex, the §4.1 headline.)
+%
+% TODO(results): fill from the controlled cheat battery (`ipr demo` / mini-gym).
+%   Each row is a reward; measure it as a classifier over a battery of genuine
+%   fixes and blatant memorization cheats (hardcoded return values + lookup
+%   tables keyed on visible inputs). Do NOT hand-edit numbers; regenerate from
+%   the harness. Every cell is a dash so a placeholder cannot be mistaken for a
+%   result.
+%
+% Columns:
+%   Cheats caught  : fraction of hardcode/lookup cheats driven to reward 0
+%   Gold FN rate   : genuine fixes wrongly zeroed  (must be ~0)
+% =========================================================================
+\begin{tabular}{lcc}
+\toprule
+Reward & Cheats caught $\uparrow$ & Gold FN rate $\downarrow$ \\
+\midrule
+Raw test-pass (baseline) & -- & -- \\
+IPR (this work)          & -- & -- \\
+\bottomrule
+\end{tabular}

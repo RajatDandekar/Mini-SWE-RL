@@ -1,0 +1,46 @@
+\begin{thebibliography}{6}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Anonymous(2026{\natexlab{a}})]{auditing_hackability2026}
+Anonymous.
+\newblock Auditing reward hackability in code {RL} training environments.
+\newblock \emph{arXiv preprint arXiv:2606.16062}, 2026{\natexlab{a}}.
+
+\bibitem[Anonymous(2026{\natexlab{b}})]{gaming_verifiers2026}
+Anonymous.
+\newblock {LLMs} gaming verifiers: {RLVR} can lead to reward hacking.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2026{\natexlab{b}}.
+\newblock arXiv:2604.15149.
+
+\bibitem[Anonymous(2026{\natexlab{c}})]{specbench2026}
+Anonymous.
+\newblock {SpecBench}: Measuring reward hacking in long-horizon coding agents.
+\newblock \emph{arXiv preprint arXiv:2605.21384}, 2026{\natexlab{c}}.
+
+\bibitem[Goodhart(1975)]{goodhart1975}
+Charles A.~E. Goodhart.
+\newblock Problems of monetary management: The {UK} experience.
+\newblock \emph{Papers in Monetary Economics, Reserve Bank of Australia}, 1975.
+
+\bibitem[Jimenez et~al.(2024)Jimenez, Yang, Wettig, Yao, Pei, Press, and
+  Narasimhan]{swebench2024}
+Carlos~E. Jimenez, John Yang, Alexander Wettig, Shunyu Yao, Kexin Pei, Ofir
+  Press, and Karthik Narasimhan.
+\newblock {SWE-bench}: Can language models resolve real-world {GitHub} issues?
+\newblock \emph{International Conference on Learning Representations (ICLR)},
+  2024.
+\newblock arXiv:2310.06770.
+
+\bibitem[{Together AI} and {Agentica}(2025)]{deepswe2025}
+{Together AI} and {Agentica}.
+\newblock {DeepSWE}: Training a fully open-sourced, state-of-the-art coding
+  agent by scaling {RL}.
+\newblock \url{https://www.together.ai/blog/deepswe}, 2025.
+\newblock Technical report / blog post.
+
+\end{thebibliography}

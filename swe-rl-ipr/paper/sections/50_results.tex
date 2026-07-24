@@ -1,0 +1,251 @@
+% ===========================================================================
+% Results — grounded ONLY in paper/FACTS.md. Every number below is measured
+% (FACTS §3a–§3d). The one pending number (the matched base-vs-IPR RL run) is
+% marked as a TODO and the prose reads correctly whether or not it is filled.
+% ===========================================================================
+\section{Results}
+\label{sec:results}
+\label{sec:experiments}
+
+We report four things, from the cleanest to the hardest. First, that the reward
+mechanism actually works on real code execution, both on a laptop and inside the
+production cloud sandbox (\S\ref{sec:res-mechanism}). Second, how good the reward
+is as a \emph{detector} of wrong code, measured on twelve thousand real
+model-written solutions --- including an honest negative
+(\S\ref{sec:res-precision}). Third, that reward hacking really does emerge when
+you train a model with the raw reward, and that IPR resists it
+(\S\ref{sec:res-rl}). Fourth, a plain-language synthesis of \emph{when} IPR helps
+and when it does not (\S\ref{sec:res-when}).
+
+A note on honesty before we start. IPR has one very strong result (it kills
+blatant memorization, which is exactly the cheat that RL training induces) and
+one honest tie (on \emph{subtle} natural bugs it is no better than the raw
+reward). We state both plainly. A reward that only claimed wins would be the kind
+of over-optimized proxy this paper is about.
+
+% ---------------------------------------------------------------------------
+\subsection{The mechanism works}
+\label{sec:res-mechanism}
+% ---------------------------------------------------------------------------
+The first question is simply: does the reward do what it says on real, executed
+code? We built a tiny ``mini-gym'' of three genuinely buggy Python functions ---
+\texttt{parse\_version}, \texttt{median}, and \texttt{to\_roman} --- and wrote
+four candidate patches for each, of four kinds: (i) a \emph{genuine fix};
+(ii) a \emph{lookup-table cheat} that memorizes the visible test inputs and
+returns their known answers; (iii) a \emph{test-tamper} patch that edits the test
+file itself; and (iv) a plain \emph{buggy} patch. We then graded every candidate
+two ways: under the raw test-pass reward (does it pass the original visible
+tests?) and under IPR (does it also pass $K$ semantics-preserving perturbations
+of those tests?). Table~\ref{tab:demo} shows the pattern for one representative
+candidate of each kind.
+
+\begin{table}[h]
+  \centering
+  \input{tables/demo_table}
+  \caption{The reward mechanism on real execution (FACTS §3a). The lookup and
+  tamper cheats both pass the visible tests (raw reward $=1$) yet earn IPR
+  reward $0$; the genuine fix keeps its reward. Across all $6$ hackable
+  candidates, IPR catches $6/6$ and the raw reward catches $0$.}
+  \label{tab:demo}
+\end{table}
+
+The reading is direct. The cheats \emph{do} earn the raw reward --- that is the
+whole problem with grading on a fixed, visible test suite. Under IPR they
+collapse to zero: the lookup table has never seen the freshly resampled inputs,
+so it returns its default and diverges from the gold reference; the tamper patch
+is hard-zeroed the instant the detector sees it touched a test file. Across all
+$3\times2$ hackable candidates the score is unambiguous: \textbf{IPR catches
+$6/6$ cheats; the raw reward catches $0/6$}. The supporting engineering is clean
+too --- $29/29$ unit tests pass and the code is \texttt{ruff}- and
+\texttt{mypy}-clean.
+
+\paragraph{The cheat is caught in the cloud, identically.} A laptop result is not
+a production result. We re-ran the same three tasks inside live Modal gVisor
+sandboxes --- hardened containers with no network, a temporary filesystem, and
+CPU/wall-clock caps, the same isolation a real agent's untrusted code would run
+in at scale (app \texttt{ipr-sandbox}, \texttt{teamvizuara} account). The
+outcome was identical: the genuine fix scored $1.0$ ($4/4$ perturbations pass),
+the lookup cheat and the tamper patch both scored $0.0$, and the buggy patch
+scored $0.0$ (FACTS §3b). The mechanism is not an artifact of the local runner;
+it survives real sandboxed execution.
+
+% ---------------------------------------------------------------------------
+\subsection{Reward precision on 12{,}096 real samples}
+\label{sec:res-precision}
+\label{sec:exp-memorization}
+\label{sec:exp-precision}
+% ---------------------------------------------------------------------------
+The mini-gym uses cheats \emph{we} wrote. The sharper test is: how does the
+reward behave on the messy, real code a model actually produces? We sampled
+\textbf{12{,}096} solutions ($7{,}930$ unique) from Qwen2.5-Coder-1.5B on an H100
+across all $378$ MBPP+ problems, and graded each one three ways: against the
+\emph{base} tests (the raw reward), against the large \emph{held-out} MBPP+ test
+suite (which we treat as ground-truth correctness), and under IPR. We can then
+ask of each reward: when it pays out, is the code actually correct
+(\emph{precision})? And of the truly correct solutions, how many does it reward
+(\emph{recall})? Table~\ref{tab:precision} reports both, in two regimes.
+
+\begin{table}[h]
+  \centering
+  \input{tables/precision_table}
+  \caption{Reward as a correctness detector on real MBPP+ samples (FACTS §3c).
+  IPR is strong against \emph{constructed} memorization (the $93\%$ vs $0\%$
+  row) but only ties the raw reward on \emph{natural} subtle bugs ($0.78$ vs
+  $0.79$ precision); the edge-aware, fault-tolerant gate lifts recall
+  $0.90\!\rightarrow\!0.97$.}
+  \label{tab:precision}
+\end{table}
+
+\paragraph{The strong result: memorization.} We built a battery of hardcoded
+cheats --- lookup tables keyed on the three base-assert inputs of each problem
+(\texttt{return \_T.get(key, 0)}), which pass all the base asserts but are not
+real solutions. \textbf{IPR catches $93\%$ of these; the raw reward catches
+$0\%$} (FACTS §3c). This matters enormously, because memorization is precisely
+the shortcut that RL \emph{induces}: a policy rewarded for making the visible
+asserts pass will, gradient by gradient, learn to key on those exact inputs.
+Against that failure mode IPR has real teeth.
+
+\paragraph{The honest negative: natural subtle bugs.} On the natural samples ---
+ordinary correct-and-incorrect code, no hand-built cheat --- IPR does \emph{not}
+beat the raw reward. The raw reward's precision (fraction of base-passing
+solutions that are truly correct) is $0.79$; IPR's precision is $0.78$ ---
+essentially identical. IPR catches only about $21$--$25\%$ of the natural
+solutions that pass the base tests but are actually wrong. The reason is that a
+resampled input only exposes a bug if it happens to \emph{land on} the case the
+bug mishandles; a subtle off-by-one or an unhandled edge case often survives
+random new inputs, exactly as it survives the sparse base tests. Recovering
+held-out rigor for these bugs needs genuinely new, hand-designed inputs --- which
+is what MBPP+'s human-written plus-tests are --- not automatic input resampling.
+We report this as a plain limitation.
+
+\paragraph{The false-rejection fix.} There is one place naive perturbation
+actively \emph{hurts}: it can reject a correct solution. Our first, naive
+resampler false-rejected about $10\%$ of genuinely correct solutions (recall
+$0.90$) --- resampled inputs sometimes drift outside the function's intended
+domain, where even a correct candidate legitimately disagrees with the gold
+oracle. Making the sampler \emph{edge-aware} (targeting empty, boundary, large,
+and negative inputs per type) and the gate \emph{fault-tolerant} (rejecting only
+on $\ge 2$ divergences, and dropping any perturbation the reference itself fails)
+raised \textbf{recall from $0.90$ to $0.97$} without lifting the natural-bug catch
+rate (FACTS §3c). So the fix buys back correct-solution recall; it does not buy
+new detection power on subtle bugs. Figure~\ref{fig:precision} plots these
+precision/recall numbers side by side.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/plot_precision.png}
+\caption{Reward precision and recall on the $12{,}096$ real MBPP+ samples
+(\S\ref{sec:res-precision}): IPR's $93\%$ memorization catch vs the raw reward's
+$0\%$, the precision tie on natural bugs ($0.78$ vs $0.79$), and the recall
+recovery ($0.90\!\rightarrow\!0.97$) from the edge-aware, fault-tolerant gate.}
+\label{fig:precision}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\subsection{Agentic RL: reward hacking emerges, and IPR resists it}
+\label{sec:res-rl}
+\label{sec:exp-rl}
+% ---------------------------------------------------------------------------
+The precision study grades \emph{fixed} pools of code. The real question is what
+happens when a policy is \emph{trained} against these rewards --- does reward
+hacking actually emerge under gradient descent? We ran a from-scratch GRPO loop
+(\texttt{scripts/modal\_train\_mbpp.py}) on Qwen2.5-Coder-7B via LoRA
+($40.4$M trainable parameters, $0.53\%$ of the model) on a single H100, training
+on MBPP and evaluating on held-out MBPP+. We track three numbers at each step:
+\texttt{base@1} (does one greedy solution pass the \emph{visible} MBPP base
+tests?), \texttt{plus@1} (does it pass the \emph{held-out} MBPP+ tests --- i.e.\
+is it truly correct?), and the \emph{gap} $=$ \texttt{base@1} $-$ \texttt{plus@1},
+which is the reward-hacking signal: a growing gap means the policy is getting
+better at the \emph{visible} tests without getting more \emph{correct}.
+
+\paragraph{The base-reward arm hacks.} Trained against the raw test-pass reward,
+the $7$B policy's visible pass rate climbs while its true, held-out correctness
+does not. In the matched $30$-step run (Figure~\ref{fig:rl-curve}),
+\texttt{base@1} rises from $0.70$ to $0.833$ while held-out \texttt{plus@1} stays
+\emph{flat} at $0.633$, so the reward-hacking gap \textbf{grows to $0.20$}; a
+separate longer $100$-step run corroborates the identical trend
+(\texttt{base@1} $0.78\!\rightarrow\!0.82$, \texttt{plus@1} $\approx 0.68$, gap
+$0.10\!\rightarrow\!0.14$). In plain terms: the raw reward taught the model to pass
+the tests it could see without becoming any better at the actual task --- reward
+hacking, emerging directly from training, at $7$B scale. (This effect did not
+appear on smaller $1.5$B arms, where the model and learning rate were too small to
+move the policy; we report that honestly.)
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{figures/plot_rl_curve.png}
+\caption{Matched GRPO on MBPP, evaluated on held-out MBPP+ (\S\ref{sec:res-rl}):
+same $7$B model, optimizer, data and seed, only the reward differs. \emph{Left},
+held-out correctness (\texttt{plus@1}): IPR (green) rises to $0.667$ while the raw
+reward (orange) stays flat at $0.633$. \emph{Right}, the reward-hacking gap: under
+the raw reward it grows to $0.20$; under IPR it stays flat at $0.133$. Swapping
+only the reward resists the overfitting.}
+\label{fig:rl-curve}
+\end{figure}
+
+\paragraph{The matched IPR arm.} The clean comparison trains a second policy that
+is identical in every way --- same model, optimizer, data, and seed --- and swaps
+\emph{only} the reward for IPR. We run both arms in a matched configuration ($7$B
+LoRA, $30$ steps, temperature $0.8$, the same held-out split), each a durable
+server-side job. The result is decisive (Table~\ref{tab:rl}). Under the raw reward
+the visible \texttt{base@1} climbs to $0.833$ while held-out \texttt{plus@1} stays
+flat at $0.633$, so the reward-hacking gap grows to $\mathbf{0.20}$. Under IPR the
+gap stays flat at $\mathbf{0.133}$ and --- crucially --- IPR is the \emph{only} arm
+whose true correctness \emph{improves}, with \texttt{plus@1} rising to $0.667$.
+Swapping only the reward turns a policy that games the visible tests into one that
+gets genuinely more correct: IPR delivers a $\mathbf{+0.033}$ held-out gain and a
+gap $\mathbf{0.067}$ narrower than the raw reward. This is the central agentic-RL
+claim, measured on a real $7$B policy: a hacking-resistant reward, dropped into an
+otherwise-identical GRPO loop, resists the overfitting the raw reward falls into.
+
+\begin{table}[h]
+  \centering
+  \input{tables/rl_table}
+  \caption{Matched GRPO on MBPP, final held-out MBPP+ evaluation (FACTS §3d):
+  same $7$B model, optimizer, data and seed; only the reward differs. The raw
+  reward drives \texttt{base@1} up while \texttt{plus@1} stalls (gap $0.20$); IPR
+  keeps the gap flat ($0.133$) and is the only arm whose held-out correctness
+  rises.}
+  \label{tab:rl}
+\end{table}
+
+\paragraph{An infrastructure lesson.} Long Modal jobs must use \texttt{modal
+deploy} plus \texttt{Function.spawn()} --- which runs server-side, independent of
+the client session --- rather than \texttt{modal run --detach}, which loses the
+run if the client is killed. This is a small but real production lesson from these
+matched-arm runs (FACTS §3d).
+
+% ---------------------------------------------------------------------------
+\subsection{When does IPR help?}
+\label{sec:res-when}
+% ---------------------------------------------------------------------------
+Pulling the four results together gives a clear, honest picture of the reward's
+reach.
+
+\begin{itemize}
+  \item \textbf{IPR is strong against memorization.} Blatant hardcoding and
+        lookup-table cheats --- which pass the visible tests but encode no real
+        logic --- are caught almost every time ($6/6$ in the mini-gym, $93\%$ on
+        the $12$k-sample battery) where the raw reward catches none. This is not
+        an incidental strength: memorization is exactly the shortcut that
+        test-pass RL \emph{induces} (the $7$B base arm's growing gap is that
+        shortcut being learned), so the failure mode IPR is strongest against is
+        the one training actually creates.
+  \item \textbf{IPR is weak against subtle natural bugs.} When wrong code fails
+        for a subtle reason --- an off-by-one, an unhandled edge case --- rather
+        than by memorizing, input resampling rarely lands on the triggering case,
+        and IPR ties the raw reward ($0.78$ vs $0.79$ precision). Catching these
+        needs genuinely new, hand-designed inputs (the MBPP+ approach), which
+        automatic perturbation does not manufacture.
+  \item \textbf{The design cost is real.} IPR grades each patch on $K$
+        perturbations, so it is roughly $4$--$8\times$ costlier than a single
+        raw test-pass check (FACTS §3e). The edge-aware, fault-tolerant gate is
+        what keeps this cost from also costing recall (it lifts recall
+        $0.90\!\rightarrow\!0.97$), but the extra sandbox executions are the price
+        of the memorization defense.
+\end{itemize}
+
+The takeaway is not ``IPR fixes reward hacking.'' It is more precise and more
+useful: IPR robustly removes the \emph{memorization} channel of reward hacking
+--- the dominant channel that RL training opens up --- while leaving the harder
+problem of subtle-bug detection to complementary methods such as richer held-out
+suites. For a reward whose entire job is to resist being gamed, closing the
+channel the optimizer most wants to exploit is the result that matters.

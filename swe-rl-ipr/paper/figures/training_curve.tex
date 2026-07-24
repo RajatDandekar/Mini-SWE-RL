@@ -1,0 +1,32 @@
+% =========================================================================
+% PLACEHOLDER FIGURE — training curve (HEADLINE, §4.1)
+%
+% The headline plot: MBPP+ held-out pass@1 vs. training step for the two arms
+% (raw test-pass reward vs IPR), plus the base-vs-plus gap over training. The
+% thesis: under the raw reward the policy's visible-suite pass climbs while its
+% held-out pass@1 stalls or regresses (the gap opens = reward hacking); under IPR
+% held-out pass@1 improves and the gap stays closed.
+%
+% TODO(results): replace this stub with the REAL curve once `scripts/modal_train.py`
+%   has logged per-step held-out pass@1 for both arms. Render the final figure to
+%   figures/training_curve.pdf and swap the tikzpicture below for \includegraphics.
+%   The axes/legend fix the intended presentation only; the plotted lines here are
+%   ILLUSTRATIVE SCHEMATIC, NOT measured data — drawn dashed and labelled
+%   "schematic" so no reviewer can mistake them for results.
+% =========================================================================
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  % axes
+  \draw[->] (0,0) -- (7,0) node[right] {\small training step};
+  \draw[->] (0,0) -- (0,4) node[above] {\small MBPP+ held-out pass@1};
+  \foreach \y/\l in {1/0.25,2/0.50,3/0.75} \draw (0.06,\y) -- (-0.06,\y) node[left] {\small \l};
+  % IPR: held-out pass@1 rises (SCHEMATIC — H1 target)
+  \draw[thick] (0.5,1.0) .. controls (3,2.4) and (5,2.9) .. (6.5,3.1)
+        node[right] {\scriptsize IPR (schematic)};
+  % raw reward: held-out pass@1 stalls/regresses while visible-suite pass climbs
+  \draw[thick,dashed] (0.5,1.0) .. controls (3,1.1) and (5,0.9) .. (6.5,0.8)
+        node[right] {\scriptsize raw (schematic)};
+  \node[align=center] at (3.2,3.8)
+        {\scriptsize\bfseries PLACEHOLDER --- schematic only, not measured};
+\end{tikzpicture}
+\end{center}
